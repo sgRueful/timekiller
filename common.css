@@ -135,3 +135,4 @@ div.rules ul{margin:0;padding-left:20px}
 #topSeg button{min-height:46px;padding:4px;font-size:14px;line-height:1.15}
 .lv b.sz{align-items:center;font-size:19px;font-weight:700;color:var(--ink)}
 #dRe{display:block;width:100%;margin:4px 0 16px}#dRe[hidden]{display:none}
+.note.wins{margin:10px 0 0}.note.wins .mine{color:var(--acc)}
