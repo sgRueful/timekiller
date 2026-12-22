@@ -12,7 +12,7 @@
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="app.css?v=4">
+<link rel="stylesheet" href="app.css?v=5">
 </head>
 <body>
 <section id="gate" class="gate" hidden>
@@ -67,7 +67,7 @@
   <div id="top">
     <nav id="authors" aria-label="Чьи публикации показать" hidden></nav>
     <div id="push-offer" hidden>
-      <span>Сообщать о новых фото?</span>
+      <span>Сообщать о новых сообщениях?</span>
       <button id="push-on" class="primary">Включить</button><button id="push-later">Не сейчас</button>
     </div>
   </div>
@@ -79,6 +79,7 @@
   </main>
   <button id="to-bottom" hidden>Новые сообщения ↓</button>
   <form id="composer">
+    <div id="reply-bar" hidden><div id="reply-quote"></div><button id="reply-cancel" type="button" aria-label="Не отвечать на это сообщение">×</button></div>
     <div id="picked-bar" hidden><span id="picked-count" role="status"></span><button id="picked-clear" type="button">Убрать все</button></div>
     <ul id="picked" hidden></ul>
     <div class="row">
@@ -89,23 +90,13 @@
   </form>
 </div>
 
-<dialog id="viewer" aria-label="Публикация и комментарии">
-  <div class="stage">
-    <img id="viewer-img" alt="">
-    <button id="prev" aria-label="Предыдущее фото">‹</button>
-    <button id="next" aria-label="Следующее фото">›</button>
-    <span id="counter"></span>
-  </div>
-  <div class="side">
-    <div class="side-head"><b id="viewer-author"></b><button id="viewer-close">Закрыть</button></div>
-    <p id="viewer-text"></p>
-    <ol id="comments"></ol>
-    <p id="comments-hint" class="hint" role="status"></p>
-    <form id="comment-form" class="row">
-      <textarea id="comment" rows="1" maxlength="4000" placeholder="Комментарий" aria-label="Комментарий"></textarea>
-      <button class="primary">Отправить</button>
-    </form>
-  </div>
+<dialog id="viewer" aria-label="Просмотр фото">
+  <div id="viewer-track"></div>
+  <span id="counter"></span>
+  <button id="viewer-close" aria-label="Закрыть"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M5 5l14 14M19 5L5 19"/></svg></button>
+  <button id="prev" aria-label="Предыдущее фото">‹</button>
+  <button id="next" aria-label="Следующее фото">›</button>
+  <button id="viewer-reply">Ответить</button>
 </dialog>
 
 <dialog id="people" aria-label="Участники">
@@ -124,6 +115,6 @@
   <h2 id="invites-title">Ждут входа</h2>
   <ul id="invites"></ul>
 </dialog>
-<script type="module" src="app.js?v=4"></script>
+<script type="module" src="app.js?v=5"></script>
 </body>
 </html>

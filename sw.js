@@ -1,5 +1,5 @@
-const CACHE = 'solitaire-v49';
-const FILES = ['./', 'index.html', 'spider.html', 'freecell.html', 'mines.html', 'sokoban.html', 'sokoban-art.js', 'runner.html', 'runner-engine.js', 'runner-levels.js', 'runner-art.js', 'bukvograd.html', 'bukvo-engine.js', 'bukvo-net.js', 'bukvo-new.js', 'bukvograd-words.txt', 'krug/', 'krug/index.html', 'krug/app.css', 'krug/app.js', 'krug/api.js', 'krug/conn.js', 'krug/live.js', 'krug/install.js', 'krug/push.js', 'krug/outbox.js', 'krug/people.js', 'krug/taken.js', 'krug/manifest.webmanifest', 'krug/icon-192.png', 'common.js', 'common.css', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'maskable-512.png', 'apple-touch-icon.png',
+const CACHE = 'solitaire-v50';
+const FILES = ['./', 'index.html', 'spider.html', 'freecell.html', 'mines.html', 'sokoban.html', 'sokoban-art.js', 'runner.html', 'runner-engine.js', 'runner-levels.js', 'runner-art.js', 'bukvograd.html', 'bukvo-engine.js', 'bukvo-net.js', 'bukvo-new.js', 'bukvograd-words.txt', 'krug/', 'krug/index.html', 'krug/app.css', 'krug/app.js', 'krug/api.js', 'krug/conn.js', 'krug/live.js', 'krug/install.js', 'krug/push.js', 'krug/viewer.js', 'krug/outbox.js', 'krug/people.js', 'krug/taken.js', 'krug/manifest.webmanifest', 'krug/icon-192.png', 'common.js', 'common.css', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'maskable-512.png', 'apple-touch-icon.png',
   'sections/solitaire.webp', 'sections/solo.webp', 'sections/friends.webp',
   'alice/back.webp', 'alice/ca.webp', 'alice/cj.webp', 'alice/ck.webp', 'alice/cq.webp', 'alice/da.webp', 'alice/dj.webp', 'alice/dk.webp', 'alice/dq.webp', 'alice/ha.webp', 'alice/hj.webp', 'alice/hk.webp', 'alice/hq.webp', 'alice/sa.webp', 'alice/sj.webp', 'alice/sk.webp', 'alice/sq.webp'];
 self.addEventListener('install', e => {
@@ -28,7 +28,7 @@ self.addEventListener('push', e => {
     // Чат уже перед глазами: не дублируем. Safari молчания не прощает и отписывает, ему показываем всегда.
     if (pages.some(p => p.focused) && /Chrome|Firefox/.test(navigator.userAgent)) return;
     return self.registration.showNotification(m.title, {body: m.body, icon: 'krug/icon-192.png', lang: 'ru',
-      tag: (m.comment ? 'krug-c' : 'krug-p') + m.post, renotify: true, data: {post: m.post}});
+      tag: 'krug-p' + m.post, data: {post: m.post}});
   }));
 });
 self.addEventListener('notificationclick', e => {

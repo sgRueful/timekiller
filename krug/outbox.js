@@ -1,8 +1,8 @@
 // Исходящие сообщения: queued → sending → (sent: запись исчезает) | failed → повтор | удаление.
 // Фото уходят по одному, их номера копятся в photoIds: повтор продолжает с места обрыва.
 // clientId не меняется при повторах, поэтому сервер не создаст дубль, даже если ответ потерялся.
-import { api, newId, upload } from './api.js?v=4';
-import { sortByTaken } from './taken.js?v=4';
+import { api, newId, upload } from './api.js?v=5';
+import { sortByTaken } from './taken.js?v=5';
 
 const FULL = 2560, THUMB = 800;
 
@@ -43,7 +43,7 @@ export function createOutbox({ onChange, onSent }) {
         if (!item.photoIds.length) item.files = await sortByTaken(item.files); // «Отправить» могли нажать до сортировки
         while (item.photoIds.length < item.files.length) await sendPhoto(item);
         const message = await api('POST', '/api/messages',
-          { clientId: item.clientId, text: item.text, parentId: item.parentId, photoIds: item.photoIds });
+          { clientId: item.clientId, text: item.text, replyTo: item.reply?.id, replyPhoto: item.reply?.chosen, photoIds: item.photoIds });
         drop(item);
         onSent(message);
       } catch (e) {
@@ -69,8 +69,8 @@ export function createOutbox({ onChange, onSent }) {
 
   return {
     items, retry, discard: drop,
-    add(text, files = [], parentId = null) {
-      const item = { clientId: newId(), text, files, parentId, photoIds: [], state: 'queued', progress: 0, error: '' };
+    add(text, files, reply) {
+      const item = { clientId: newId(), text, files, reply, photoIds: [], state: 'queued', progress: 0, error: '' };
       items.push(item); onChange(item); run();
     },
     retryOffline() { items.filter(i => i.offline).forEach(retry); }

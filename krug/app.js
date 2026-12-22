@@ -1,11 +1,12 @@
-import { api } from './api.js?v=4';
-import { conn, connect, findHome } from './conn.js?v=4';
-import { needsInstall, showInstall } from './install.js?v=4';
-import { startLive } from './live.js?v=4';
-import { createOutbox } from './outbox.js?v=4';
-import { sortByTaken } from './taken.js?v=4';
-import { setupPeople } from './people.js?v=4';
-import { startPush, stopPush } from './push.js?v=4';
+import { api } from './api.js?v=5';
+import { conn, connect, findHome } from './conn.js?v=5';
+import { needsInstall, showInstall } from './install.js?v=5';
+import { startLive } from './live.js?v=5';
+import { createOutbox } from './outbox.js?v=5';
+import { sortByTaken } from './taken.js?v=5';
+import { setupPeople } from './people.js?v=5';
+import { startPush, stopPush } from './push.js?v=5';
+import { viewer } from './viewer.js?v=5';
 
 const $ = id => document.getElementById(id);
 const GRID_LIMIT = 9; // больше фото в ленте не показываем, остальные — в просмотре
@@ -148,25 +149,35 @@ async function start(user) {
       if (s === 'online') outbox.retryOffline();
     },
     onDenied: () => { closeDialogs(); stopPush(); conn.logout(); noAccess(); },
-    onMoved: () => { rendered.clear(); renderFeed(); if (viewer.post) renderViewer(); } // у фото сменился адрес
+    onMoved: () => { rendered.clear(); renderFeed(); viewer.refresh(); } // у фото сменился адрес
   });
   startPush();
   const post = new URLSearchParams(location.hash.slice(1)).get('post');
   if (post) { clearHash(); wantedPost = Number(post); }
-  if (wantedPost) openPost(wantedPost);
+  if (wantedPost) goTo(wantedPost);
 }
 // Нажали на уведомление: страница могла быть закрыта (номер в адресе) или уже открыта (сообщение от sw.js).
-async function openPost(id) {
+// Сюда же ведёт нажатие на цитату. Если сообщение старое, догружаем ленту до него.
+async function goTo(id) {
   wantedPost = null;
+  closeDialogs();
   try {
-    const post = messages.get(id) ?? await api('GET', '/api/messages/' + id);
-    $('people').close();
-    openViewer(post);
+    if (!messages.has(id)) {
+      const target = await api('GET', '/api/messages/' + id); // удалено — скажет сервер
+      if (!matches(target) || loading) await setFilter(null);
+      const shown = filter;
+      while (filter === shown && !loading && !messages.has(id) && hasMore && id < Math.min(...messages.keys())) await loadOlder(100);
+    }
+    const node = rendered.get(id)?.node;
+    if (!node?.isConnected) return;
+    stuck = false; // иначе лента вернётся вниз
+    node.scrollIntoView({ block: 'center' });
+    node.classList.remove('found'); void node.offsetWidth; node.classList.add('found');
   } catch (e) { alert(e.message); }
 }
 navigator.serviceWorker?.addEventListener('message', e => {
   if (!e.data?.post) return;
-  if (me) openPost(e.data.post); else wantedPost = e.data.post;
+  if (me) goTo(e.data.post); else wantedPost = e.data.post;
 });
 function showPage(page) {
   messages.clear();
@@ -183,9 +194,14 @@ const authors = new Map();         // id → имя
 const matches = m => filter === null || m.authorId === filter;
 
 async function setFilter(id) {
-  if (id === (loading ? loading.id : filter)) return;
+  if (id === (loading ? loading.id : filter)) return loading?.done;
   const mine = loading = { id, events: [] };
+  mine.done = loadFilter(mine);
   renderAuthors();
+  return mine.done;
+}
+async function loadFilter(mine) {
+  const { id } = mine;
   try {
     const page = await api('GET', '/api/messages' + (id === null ? '' : '?author=' + id));
     if (loading !== mine) return; // успели нажать другое имя
@@ -216,14 +232,13 @@ function renderAuthors() {
 const closeDialogs = () => { $('viewer').close(); $('people').close(); };
 
 function receive(m) {
-  if (m.parentId) return receiveComment(m);
   if (loading) { loading.events.push(m); return; }
-  if (viewer.post?.id === m.id) { if (m.deleted) $('viewer').close(); else viewer.post = m; }
+  if (m.deleted) forget(m.id);
   const isNew = m.id > newest && !m.deleted;
   if (isNew) { newest = m.id; authors.set(m.authorId, m.author); countUnread(m); }
   if (!matches(m)) {
     if (isNew && m.authorId !== me.id) fresh = true;
-    return renderAuthors();
+    return m.deleted ? renderFeed() : renderAuthors();
   }
   const known = messages.has(m.id);
   if (!known && (m.deleted || (hasMore && m.id < Math.min(...messages.keys())))) return; // старое, ещё не загружено
@@ -232,6 +247,12 @@ function receive(m) {
   renderFeed();
   if (known || m.deleted) return;
   if (stick) toBottom(); else $('to-bottom').hidden = false;
+}
+function forget(id) { // сообщение удалено: закрыть его фото, снять начатый ответ, поправить цитаты
+  if (viewer.postId === id) viewer.close();
+  if (reply?.id === id) setReply(null);
+  for (const m of messages.values())
+    if (m.reply?.id === id) messages.set(m.id, { ...m, reply: { ...m.reply, deleted: true, text: '', photoId: null, photoCount: 0 } });
 }
 function countUnread(m) {
   if (!document.hidden || m.authorId === me.id) return;
@@ -256,12 +277,19 @@ function renderFeed() {
 }
 function messageNode(m) {
   const mine = m.authorId === me.id;
-  const comments = el('button', { textContent: m.commentCount ? `Комментарии: ${m.commentCount}` : 'Комментировать', onclick: () => openViewer(m) });
   return el('li', { className: `msg ${mine ? 'mine' : ''} ${m.photos.length ? 'has-photos' : ''}` },
     !mine && el('button', { className: 'author', title: `Показать только: ${m.author}`, textContent: m.author, onclick: () => setFilter(m.authorId) }),
+    m.reply && quoteNode(m.reply, () => goTo(m.reply.id)),
     m.photos.length > 0 && photoGrid(m),
     m.text && el('div', { className: 'text', textContent: m.text }),
-    el('div', { className: 'meta' }, comments, deleteButton(m), el('time', { textContent: time(m.createdAt) })));
+    el('div', { className: 'meta' }, el('button', { textContent: 'Ответить', onclick: () => setReply(m) }), deleteButton(m), el('time', { textContent: time(m.createdAt) })));
+}
+/** Цитата: в сообщении — кнопка к исходному, над полем ввода — просто текст. */
+function quoteNode(r, onclick) {
+  const text = r.deleted ? 'Сообщение удалено' : r.text || (r.photoCount > 1 ? `${r.photoCount} фото` : 'Фото');
+  return el(onclick ? 'button' : 'div', { className: 'quote', ...(onclick && { onclick, disabled: r.deleted }) },
+    r.photoId && el('img', { src: conn.photo(r.photoId, 'thumb'), alt: '' }),
+    el('span', {}, !r.deleted && el('b', { textContent: r.author }), el('i', { textContent: text })));
 }
 function photoGrid(m) {
   const hidden = m.photos.length > GRID_LIMIT + 1 ? m.photos.length - GRID_LIMIT : 0; // «+1» не прячем: место то же
@@ -278,7 +306,7 @@ function photoGrid(m) {
 function deleteButton(m) {
   if (m.authorId !== me.id && !me.isOwner) return null;
   return el('button', { textContent: 'Удалить', onclick: async e => {
-    const what = m.parentId ? 'комментарий' : m.photos.length ? 'публикацию с фото и комментариями' : 'сообщение';
+    const what = m.photos.length ? 'сообщение вместе с фото' : 'сообщение';
     if (!confirm(`Удалить ${what}? Восстановить не получится.`)) return;
     e.target.disabled = true;
     try { await api('DELETE', '/api/messages/' + m.id); } // исчезнет, когда придёт событие
@@ -288,18 +316,19 @@ function deleteButton(m) {
 
 $('older').onclick = async e => {
   e.target.disabled = true;
-  const from = filter;
-  try {
-    const page = await api('GET', `/api/messages?before=${Math.min(...messages.keys())}${from === null ? '' : '&author=' + from}`);
-    if (loading || filter !== from) return; // за это время выбрали другого участника
-    const fromEnd = scroll.scrollHeight - scroll.scrollTop;
-    page.items.forEach(m => messages.set(m.id, m));
-    hasMore = page.hasMore;
-    renderFeed();
-    scroll.scrollTop = scroll.scrollHeight - fromEnd; // читаемое место не прыгает
-  } catch (error) { alert(error.message); }
+  try { await loadOlder(40); } catch (error) { alert(error.message); }
   finally { e.target.disabled = false; }
 };
+async function loadOlder(limit) {
+  const from = filter;
+  const page = await api('GET', `/api/messages?limit=${limit}&before=${Math.min(...messages.keys())}${from === null ? '' : '&author=' + from}`);
+  if (loading || filter !== from) return; // за это время выбрали другого участника
+  const fromEnd = scroll.scrollHeight - scroll.scrollTop;
+  page.items.forEach(m => messages.set(m.id, m));
+  hasMore = page.hasMore;
+  renderFeed();
+  scroll.scrollTop = scroll.scrollHeight - fromEnd; // читаемое место не прыгает
+}
 $('to-bottom').onclick = toBottom;
 let stuck = true; // лента прижата к низу: держим её там, когда меняется высота (плашка, клавиатура, поле ввода)
 scroll.addEventListener('scroll', () => { if (stuck = atBottom()) $('to-bottom').hidden = true; });
@@ -307,7 +336,7 @@ new ResizeObserver(() => { if (stuck) toBottom(); }).observe(scroll);
 
 // ---------- Отправка ----------
 const outbox = createOutbox({
-  onChange: item => item.parentId ? renderComments() : renderOutbox(),
+  onChange: renderOutbox,
   onSent: receive
 });
 function outgoingNode(item) {
@@ -317,29 +346,44 @@ function outgoingNode(item) {
     sending: total ? `Отправляем фото: ${Math.min(item.photoIds.length + 1, total)} из ${total}` : 'Отправляем…'
   }[item.state];
   return el('li', { className: 'msg mine' },
+    item.reply && quoteNode(item.reply),
     total > 0 && el('div', { textContent: `Фото: ${total}` }),
     item.text && el('div', { className: 'text', textContent: item.text }),
     item.state === 'sending' && total > 0 && el('progress', { max: total, value: item.progress }),
     el('div', { className: item.state === 'failed' ? 'error' : 'meta', textContent: label }),
     item.state === 'failed' && el('div', { className: 'meta' },
       el('button', { textContent: 'Повторить', onclick: () => outbox.retry(item) }),
-      !item.parentId && el('button', { textContent: 'Изменить', onclick: () => editFailed(item) }),
+      el('button', { textContent: 'Изменить', onclick: () => editFailed(item) }),
       el('button', { textContent: 'Убрать', onclick: () => outbox.discard(item) })));
 }
 function editFailed(item) { // вернуть в поле ввода, не теряя уже набранного
   outbox.discard(item);
   $('text').value = [item.text, $('text').value].filter(Boolean).join('\n');
   pick(item.files);
+  if (item.reply) { reply = item.reply; renderReply(); }
   $('text').dispatchEvent(new Event('input'));
   $('text').focus();
 }
 function renderOutbox() {
   const stick = atBottom();
-  $('outbox').replaceChildren(...outbox.items.filter(i => !i.parentId).map(outgoingNode));
+  $('outbox').replaceChildren(...outbox.items.map(outgoingNode));
   $('empty').hidden = messages.size > 0 || outbox.items.length > 0;
   if (stick) toBottom();
 }
 addEventListener('beforeunload', e => { if (outbox.items.length) e.preventDefault(); });
+
+// Ответ: null ⇄ цитата, на которую отвечаем. Уходит вместе с сообщением.
+let reply = null;
+function setReply(m, photoId = null) {
+  reply = m && { id: m.id, author: m.author, text: m.text, chosen: photoId, photoId: photoId ?? m.photos[0]?.id, photoCount: m.photos.length };
+  renderReply();
+  if (reply) $('text').focus();
+}
+function renderReply() {
+  $('reply-bar').hidden = !reply;
+  $('reply-quote').replaceChildren(...(reply ? [quoteNode(reply)] : []));
+}
+$('reply-cancel').onclick = () => setReply(null);
 
 let picked = [];
 function renderPicked() {
@@ -374,76 +418,16 @@ function setupInput(form, input, send) {
 }
 setupInput($('composer'), $('text'), text => {
   if (!text && !picked.length) return false;
-  outbox.add(text, picked);
+  outbox.add(text, picked, reply);
+  setReply(null);
   const shown = loading ? loading.id : filter;
   if (shown !== null && shown !== me.id) setFilter(null); // иначе своё сообщение исчезнет из вида после отправки
   picked = []; renderPicked(); toBottom();
   return true;
 });
 
-// ---------- Просмотр и комментарии: closed → loading → ready | failed ----------
-const viewer = { post: null, index: 0, state: 'closed', comments: new Map() };
-
-async function openViewer(opened, index = 0) {
-  Object.assign(viewer, { post: opened, index, state: 'loading', comments: new Map() });
-  $('comment').value = '';
-  renderViewer(); renderComments();
-  if (!$('viewer').open) $('viewer').showModal();
-  const { post } = viewer;
-  try {
-    const page = await api('GET', `/api/messages/${post.id}/comments`);
-    if (viewer.post?.id !== post.id) return; // уже открыли другое
-    page.items.forEach(c => viewer.comments.set(c.id, c));
-    viewer.state = 'ready';
-  } catch { if (viewer.post?.id === post.id) viewer.state = 'failed'; }
-  renderComments(true);
-}
-function renderViewer() {
-  const { post, index } = viewer, many = post.photos.length > 1;
-  $('viewer').classList.toggle('no-photos', !post.photos.length);
-  $('viewer-author').textContent = `${post.author}, ${day(post.createdAt)}`;
-  $('viewer-text').textContent = post.text;
-  if (post.photos.length) $('viewer-img').src = conn.photo(post.photos[index].id, 'full'); else $('viewer-img').removeAttribute('src');
-  const focused = document.activeElement;
-  $('prev').hidden = index === 0;
-  $('next').hidden = index >= post.photos.length - 1;
-  $('counter').hidden = !many;
-  if (focused.hidden) $(focused.id === 'next' ? 'prev' : 'next').focus(); // иначе клавиши ← → перестанут работать
-  $('counter').textContent = `${index + 1} из ${post.photos.length}`;
-}
-function step(delta) {
-  const index = viewer.index + delta;
-  if (!viewer.post?.photos[index]) return; // на первом и последнем фото останавливаемся
-  viewer.index = index;
-  renderViewer();
-}
-function receiveComment(c) {
-  countUnread(c);
-  if (viewer.post?.id !== c.parentId) return;
-  if (c.deleted) viewer.comments.delete(c.id); else viewer.comments.set(c.id, c);
-  renderComments(!c.deleted);
-}
-function renderComments(scrollDown = false) {
-  if (!viewer.post) return;
-  const waiting = outbox.items.filter(i => i.parentId === viewer.post.id);
-  $('comments').replaceChildren(
-    ...[...viewer.comments.values()].sort((a, b) => a.id - b.id).map(c => el('li', { className: 'msg' },
-      el('div', { className: 'author', textContent: c.author }), el('div', { className: 'text', textContent: c.text }),
-      el('div', { className: 'meta' }, deleteButton(c), el('time', { textContent: time(c.createdAt) })))),
-    ...waiting.map(outgoingNode));
-  $('comments-hint').textContent = viewer.state === 'loading' ? 'Загружаем комментарии…'
-    : viewer.state === 'failed' ? 'Комментарии не загрузились. Закройте и откройте ещё раз.'
-    : viewer.comments.size + waiting.length ? '' : 'Комментариев пока нет.';
-  if (scrollDown || waiting.length) $('comments').scrollTop = $('comments').scrollHeight;
-}
-setupInput($('comment-form'), $('comment'), text => { if (!text) return false; outbox.add(text, [], viewer.post.id); return true; });
-$('prev').onclick = () => step(-1); $('next').onclick = () => step(1);
-$('viewer-close').onclick = () => $('viewer').close();
-$('viewer').addEventListener('close', () => { viewer.post = null; viewer.state = 'closed'; });
-$('viewer').addEventListener('keydown', e => {
-  if (e.target.tagName === 'TEXTAREA') return;
-  if (e.key === 'ArrowLeft') step(-1); else if (e.key === 'ArrowRight') step(1);
-});
+// ---------- Просмотр фото ----------
+const openViewer = (m, index = 0) => viewer.open(m, index, setReply);
 
 $('logout').onclick = async () => {
   if (!confirm('Выйти на этом устройстве? Чтобы вернуться, понадобится новая ссылка от владельца.')) return;
