@@ -112,7 +112,6 @@ dialog::backdrop { background: #000a; }
 #prev, #next { top: calc(50% - 24px); width: 48px; height: 48px; padding: 0; font-size: 28px; }
 #prev { left: 12px; } #next { right: 12px; }
 #prev:disabled, #next:disabled { visibility: hidden; }
-@media (pointer: coarse) { #prev, #next { display: none; } } /* на телефоне листают пальцем */
 #viewer.bare > button, #viewer.bare #counter { opacity: 0; pointer-events: none; }
 
 .quote { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; margin: 4px 0; padding: 4px 8px; border-left: 3px solid var(--accent); border-radius: 6px; background: var(--quote); color: var(--ink); text-align: left; font-size: 14px; line-height: 1.3; }

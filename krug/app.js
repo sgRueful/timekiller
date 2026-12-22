@@ -1,12 +1,12 @@
-import { api } from './api.js?v=5';
-import { conn, connect, findHome } from './conn.js?v=5';
-import { needsInstall, showInstall } from './install.js?v=5';
-import { startLive } from './live.js?v=5';
-import { createOutbox } from './outbox.js?v=5';
-import { sortByTaken } from './taken.js?v=5';
-import { setupPeople } from './people.js?v=5';
-import { startPush, stopPush } from './push.js?v=5';
-import { viewer } from './viewer.js?v=5';
+import { api } from './api.js?v=6';
+import { conn, connect, findHome } from './conn.js?v=6';
+import { needsInstall, showInstall } from './install.js?v=6';
+import { startLive } from './live.js?v=6';
+import { createOutbox } from './outbox.js?v=6';
+import { sortByTaken } from './taken.js?v=6';
+import { setupPeople } from './people.js?v=6';
+import { startPush, stopPush } from './push.js?v=6';
+import { viewer } from './viewer.js?v=6';
 
 const $ = id => document.getElementById(id);
 const GRID_LIMIT = 9; // больше фото в ленте не показываем, остальные — в просмотре
