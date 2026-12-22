@@ -1,10 +1,11 @@
-import { api } from './api.js?v=2';
-import { conn, connect, findHome } from './conn.js?v=2';
-import { needsInstall, showInstall } from './install.js?v=2';
-import { startLive } from './live.js?v=2';
-import { createOutbox } from './outbox.js?v=2';
-import { sortByTaken } from './taken.js?v=2';
-import { setupPeople } from './people.js?v=2';
+import { api } from './api.js?v=3';
+import { conn, connect, findHome } from './conn.js?v=3';
+import { needsInstall, showInstall } from './install.js?v=3';
+import { startLive } from './live.js?v=3';
+import { createOutbox } from './outbox.js?v=3';
+import { sortByTaken } from './taken.js?v=3';
+import { setupPeople } from './people.js?v=3';
+import { startPush, stopPush } from './push.js?v=3';
 
 const $ = id => document.getElementById(id);
 const GRID_LIMIT = 9; // больше фото в ленте не показываем, остальные — в просмотре
@@ -73,7 +74,6 @@ async function boot() {
   clearTimeout(retryTimer);
   const link = new URLSearchParams(location.hash.slice(1));
   await connect(link.get('h'));
-  $('to-games').hidden = conn.mode === 'local';
   if (conn.mode === 'none') return noAccess();
   try {
     if (link.get('invite')) return await showInvite(link.get('invite'));
@@ -120,7 +120,7 @@ async function showInvite(token) {
 addEventListener('hashchange', () => { if (location.hash.includes('invite=')) location.reload(); });
 
 // ---------- Чат ----------
-let me, hasMore = false, unread = 0, stopLive;
+let me, hasMore = false, unread = 0, stopLive, wantedPost = null;
 const messages = new Map(); // id → сообщение ленты
 const scroll = $('scroll');
 const time = ms => new Date(ms).toLocaleTimeString('ru', { hour: '2-digit', minute: '2-digit' });
@@ -131,35 +131,107 @@ const toBottom = () => { scroll.scrollTop = scroll.scrollHeight; $('to-bottom').
 async function start(user) {
   me = user;
   let page;
-  try { page = await api('GET', '/api/messages'); }
-  catch (e) { return cannotOpen(e); }
+  try {
+    [page] = await Promise.all([api('GET', '/api/messages'),
+      api('GET', '/api/authors').then(list => list.forEach(a => authors.set(a.id, a.name)), () => {})]); // без списка имён чат тоже работает
+  } catch (e) { return cannotOpen(e); }
+  // Игры живут на сайте: страница, открытая с компьютера с данными, ведёт туда же.
+  const games = conn.mode === 'local' ? me.linkBase && new URL('../', me.linkBase.split('#')[0]).href : '../';
+  $('to-games').hidden = !games;
+  if (games) $('to-games').href = games;
   $('gate').hidden = $('install').hidden = true; $('app').hidden = false; $('people-open').hidden = !me.isOwner;
-  page.items.forEach(m => messages.set(m.id, m));
-  hasMore = page.hasMore;
-  renderFeed(); toBottom();
+  showPage(page);
   stopLive = startLive({
     after: page.seq, onEvent: receive,
     onState: s => {
       $('connection').textContent = { connecting: 'Подключение…', reconnecting: 'Нет связи, переподключаемся…' }[s] ?? '';
       if (s === 'online') outbox.retryOffline();
     },
-    onDenied: () => { closeDialogs(); conn.logout(); noAccess(); },
+    onDenied: () => { closeDialogs(); stopPush(); conn.logout(); noAccess(); },
     onMoved: () => { rendered.clear(); renderFeed(); if (viewer.post) renderViewer(); } // у фото сменился адрес
   });
+  startPush();
+  const post = new URLSearchParams(location.hash.slice(1)).get('post');
+  if (post) { clearHash(); wantedPost = Number(post); }
+  if (wantedPost) openPost(wantedPost);
+}
+// Нажали на уведомление: страница могла быть закрыта (номер в адресе) или уже открыта (сообщение от sw.js).
+async function openPost(id) {
+  wantedPost = null;
+  try {
+    const post = messages.get(id) ?? await api('GET', '/api/messages/' + id);
+    $('people').close();
+    openViewer(post);
+  } catch (e) { alert(e.message); }
+}
+navigator.serviceWorker?.addEventListener('message', e => {
+  if (!e.data?.post) return;
+  if (me) openPost(e.data.post); else wantedPost = e.data.post;
+});
+function showPage(page) {
+  messages.clear();
+  page.items.forEach(m => messages.set(m.id, m));
+  hasMore = page.hasMore;
+  newest = Math.max(newest, ...messages.keys());
+  renderFeed(); toBottom();
+}
+
+// ---------- Отбор по участнику: все (null) ⇄ один. Отбирает сервер, поэтому видна вся история ----------
+let filter = null, loading = null; // loading — { id, events }: ждём страницу, обновления копим
+let newest = 0, fresh = false;     // fresh — пока смотрим одного, написал кто-то другой
+const authors = new Map();         // id → имя
+const matches = m => filter === null || m.authorId === filter;
+
+async function setFilter(id) {
+  if (id === (loading ? loading.id : filter)) return;
+  const mine = loading = { id, events: [] };
+  renderAuthors();
+  try {
+    const page = await api('GET', '/api/messages' + (id === null ? '' : '?author=' + id));
+    if (loading !== mine) return; // успели нажать другое имя
+    filter = id; loading = null;
+    if (id === null) fresh = false;
+    $('to-bottom').hidden = true;
+    showPage(page);
+    mine.events.forEach(receive);
+  } catch (e) {
+    if (loading !== mine) return;
+    loading = null;
+    mine.events.forEach(receive);
+    renderAuthors();
+    alert(e.message);
+  }
+}
+function renderAuthors() {
+  const current = loading ? loading.id : filter;
+  const chip = (id, name) => el('button', { textContent: name, className: id === null && fresh ? 'fresh' : '', ariaPressed: String(id === current),
+    ariaLabel: id === null && fresh ? 'Все, есть новое' : name, onclick: () => setFilter(id) });
+  const others = [...authors].filter(([id]) => id !== me.id);
+  $('authors').hidden = !others.length || authors.size < 2 && current === null; // выбирать не из кого
+  const left = $('authors').scrollLeft, focused = [...$('authors').children].indexOf(document.activeElement);
+  $('authors').replaceChildren(chip(null, 'Все'), ...others.map(([id, name]) => chip(id, name)), ...(authors.has(me.id) ? [chip(me.id, 'Мои')] : []));
+  $('authors').scrollLeft = left;
+  $('authors').children[focused]?.focus();
 }
 const closeDialogs = () => { $('viewer').close(); $('people').close(); };
 
 function receive(m) {
   if (m.parentId) return receiveComment(m);
+  if (loading) { loading.events.push(m); return; }
+  if (viewer.post?.id === m.id) { if (m.deleted) $('viewer').close(); else viewer.post = m; }
+  const isNew = m.id > newest && !m.deleted;
+  if (isNew) { newest = m.id; authors.set(m.authorId, m.author); countUnread(m); }
+  if (!matches(m)) {
+    if (isNew && m.authorId !== me.id) fresh = true;
+    return renderAuthors();
+  }
   const known = messages.has(m.id);
   if (!known && (m.deleted || (hasMore && m.id < Math.min(...messages.keys())))) return; // старое, ещё не загружено
   const stick = atBottom() || m.authorId === me.id;
   if (m.deleted) messages.delete(m.id); else messages.set(m.id, m);
-  if (viewer.post?.id === m.id) { if (m.deleted) $('viewer').close(); else viewer.post = m; }
   renderFeed();
-  if (known) return;
+  if (known || m.deleted) return;
   if (stick) toBottom(); else $('to-bottom').hidden = false;
-  countUnread(m);
 }
 function countUnread(m) {
   if (!document.hidden || m.authorId === me.id) return;
@@ -178,14 +250,15 @@ function renderFeed() {
     nodes.push(rendered.get(m.id).node);
   }
   $('feed').replaceChildren(...nodes);
+  renderAuthors();
   $('older').hidden = !hasMore;
   $('empty').hidden = messages.size > 0 || outbox.items.length > 0;
 }
 function messageNode(m) {
   const mine = m.authorId === me.id;
-  const comments = el('button', { textContent: m.commentCount ? `Комментарии: ${m.commentCount}` : 'Комментировать', onclick: () => openViewer(m.id) });
+  const comments = el('button', { textContent: m.commentCount ? `Комментарии: ${m.commentCount}` : 'Комментировать', onclick: () => openViewer(m) });
   return el('li', { className: `msg ${mine ? 'mine' : ''} ${m.photos.length ? 'has-photos' : ''}` },
-    !mine && el('div', { className: 'author', textContent: m.author }),
+    !mine && el('button', { className: 'author', title: `Показать только: ${m.author}`, textContent: m.author, onclick: () => setFilter(m.authorId) }),
     m.photos.length > 0 && photoGrid(m),
     m.text && el('div', { className: 'text', textContent: m.text }),
     el('div', { className: 'meta' }, comments, deleteButton(m), el('time', { textContent: time(m.createdAt) })));
@@ -196,7 +269,7 @@ function photoGrid(m) {
   const grid = el('div', { className: hidden ? 'photos many' : 'photos' }, ...shown.map((p, i) => {
     const more = hidden > 0 && i === GRID_LIMIT - 1;
     return el('button', {
-      ariaLabel: more ? `Ещё ${hidden} фото` : `Открыть фото ${i + 1} из ${m.photos.length}`, onclick: () => openViewer(m.id, i)
+      ariaLabel: more ? `Ещё ${hidden} фото` : `Открыть фото ${i + 1} из ${m.photos.length}`, onclick: () => openViewer(m, i)
     }, el('img', { src: conn.photo(p.id, 'thumb'), loading: 'lazy', alt: '' }), more && el('b', { textContent: `+${hidden}` }));
   }));
   grid.style.setProperty('--ratio', `${m.photos[0].width} / ${m.photos[0].height}`);
@@ -215,8 +288,10 @@ function deleteButton(m) {
 
 $('older').onclick = async e => {
   e.target.disabled = true;
+  const from = filter;
   try {
-    const page = await api('GET', '/api/messages?before=' + Math.min(...messages.keys()));
+    const page = await api('GET', `/api/messages?before=${Math.min(...messages.keys())}${from === null ? '' : '&author=' + from}`);
+    if (loading || filter !== from) return; // за это время выбрали другого участника
     const fromEnd = scroll.scrollHeight - scroll.scrollTop;
     page.items.forEach(m => messages.set(m.id, m));
     hasMore = page.hasMore;
@@ -226,7 +301,9 @@ $('older').onclick = async e => {
   finally { e.target.disabled = false; }
 };
 $('to-bottom').onclick = toBottom;
-scroll.addEventListener('scroll', () => { if (atBottom()) $('to-bottom').hidden = true; });
+let stuck = true; // лента прижата к низу: держим её там, когда меняется высота (плашка, клавиатура, поле ввода)
+scroll.addEventListener('scroll', () => { if (stuck = atBottom()) $('to-bottom').hidden = true; });
+new ResizeObserver(() => { if (stuck) toBottom(); }).observe(scroll);
 
 // ---------- Отправка ----------
 const outbox = createOutbox({
@@ -298,6 +375,8 @@ function setupInput(form, input, send) {
 setupInput($('composer'), $('text'), text => {
   if (!text && !picked.length) return false;
   outbox.add(text, picked);
+  const shown = loading ? loading.id : filter;
+  if (shown !== null && shown !== me.id) setFilter(null); // иначе своё сообщение исчезнет из вида после отправки
   picked = []; renderPicked(); toBottom();
   return true;
 });
@@ -305,14 +384,14 @@ setupInput($('composer'), $('text'), text => {
 // ---------- Просмотр и комментарии: closed → loading → ready | failed ----------
 const viewer = { post: null, index: 0, state: 'closed', comments: new Map() };
 
-async function openViewer(id, index = 0) {
-  Object.assign(viewer, { post: messages.get(id), index, state: 'loading', comments: new Map() });
+async function openViewer(opened, index = 0) {
+  Object.assign(viewer, { post: opened, index, state: 'loading', comments: new Map() });
   $('comment').value = '';
   renderViewer(); renderComments();
   if (!$('viewer').open) $('viewer').showModal();
   const { post } = viewer;
   try {
-    const page = await api('GET', `/api/messages/${id}/comments`);
+    const page = await api('GET', `/api/messages/${post.id}/comments`);
     if (viewer.post?.id !== post.id) return; // уже открыли другое
     page.items.forEach(c => viewer.comments.set(c.id, c));
     viewer.state = 'ready';
@@ -368,7 +447,7 @@ $('viewer').addEventListener('keydown', e => {
 
 $('logout').onclick = async () => {
   if (!confirm('Выйти на этом устройстве? Чтобы вернуться, понадобится новая ссылка от владельца.')) return;
-  try { await api('POST', '/api/logout'); stopLive?.(); conn.logout(); location.reload(); } catch (e) { alert(e.message); }
+  try { await api('POST', '/api/logout'); stopLive?.(); await stopPush(); conn.logout(); location.reload(); } catch (e) { alert(e.message); }
 };
 setupPeople(el, () => me.linkBase ?? `${location.origin}/krug/#invite=`);
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('../sw.js', { scope: '../' }).catch(() => {});

@@ -12,7 +12,7 @@
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="app.css?v=2">
+<link rel="stylesheet" href="app.css?v=3">
 </head>
 <body>
 <section id="gate" class="gate" hidden>
@@ -57,12 +57,20 @@
 
 <div id="app" class="app" hidden>
   <header>
-    <a id="to-games" href="../" hidden>‹ Игры</a>
+    <a id="to-games" class="icon" href="../" aria-label="К выбору игры" title="На главную" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg></a>
     <h1>Круг</h1>
     <span id="connection" role="status"></span>
+    <button id="push" class="icon" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 21h4"/><path class="slash" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M4 3l16 18"/></svg></button>
     <button id="people-open" hidden>Участники</button>
     <button id="logout">Выйти</button>
   </header>
+  <div id="top">
+    <nav id="authors" aria-label="Чьи публикации показать" hidden></nav>
+    <div id="push-offer" hidden>
+      <span>Сообщать о новых фото?</span>
+      <button id="push-on" class="primary">Включить</button><button id="push-later">Не сейчас</button>
+    </div>
+  </div>
   <main id="scroll" tabindex="-1">
     <button id="older" hidden>Показать раньше</button>
     <p id="empty" class="hint" hidden>Здесь пока пусто. Отправьте первое фото или сообщение.</p>
@@ -116,6 +124,6 @@
   <h2 id="invites-title">Ждут входа</h2>
   <ul id="invites"></ul>
 </dialog>
-<script type="module" src="app.js?v=2"></script>
+<script type="module" src="app.js?v=3"></script>
 </body>
 </html>
