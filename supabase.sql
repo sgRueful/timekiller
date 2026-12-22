@@ -157,3 +157,32 @@ revoke all on function public.krug_set_addr(uuid, text, integer, text) from publ
 revoke all on function public.krug_get_addr(uuid) from public;
 grant execute on function public.krug_set_addr(uuid, text, integer, text) to anon;
 grant execute on function public.krug_get_addr(uuid) to anon;
+
+-- «Круг»: короткие коды приглашений. Хранится отпечаток, сам код Supabase не видит. По коду узнаётся только номер «Круга».
+create table if not exists public.krug_code (
+  code_hash text primary key check (code_hash ~ '^[0-9a-f]{64}$'),
+  home uuid not null references public.krug_home(id) on delete cascade,
+  expires_at timestamptz not null
+);
+alter table public.krug_code enable row level security;
+revoke all on public.krug_code from anon;
+
+create or replace function public.krug_add_code(home uuid, secret text, code_hash text, days integer)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if not exists (select 1 from public.krug_home k where k.id = krug_add_code.home
+                 and k.secret_hash = encode(sha256(convert_to(secret, 'UTF8')), 'hex')) then
+    raise exception 'unknown home' using errcode = 'PT403';
+  end if;
+  delete from public.krug_code c where c.expires_at < now();
+  insert into public.krug_code values (krug_add_code.code_hash, krug_add_code.home, now() + make_interval(days => least(days, 30)));
+end $$;
+
+create or replace function public.krug_find_home(code_hash text)
+returns uuid language sql stable security definer set search_path = public as $$
+  select c.home from public.krug_code c where c.code_hash = krug_find_home.code_hash and c.expires_at > now()
+$$;
+revoke all on function public.krug_add_code(uuid, text, text, integer) from public;
+revoke all on function public.krug_find_home(text) from public;
+grant execute on function public.krug_add_code(uuid, text, text, integer) to anon;
+grant execute on function public.krug_find_home(text) to anon;

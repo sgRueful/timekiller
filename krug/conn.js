@@ -28,14 +28,25 @@ export async function connect(homeFromLink) {
   if (conn.mode === 'remote') await locate();
 }
 
+// Страница с сайта сначала узнаёт по коду, чей это «Круг». null — кода нет; без связи бросает ошибку.
+export async function findHome(code) {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('krug:' + code)); // та же формула в Directory.cs
+  const code_hash = [...new Uint8Array(digest)].map(b => b.toString(16).padStart(2, '0')).join('');
+  return await rpc('krug_find_home', { code_hash });
+}
+async function rpc(name, body) {
+  const response = await fetch(`${SUPA.url}/rest/v1/rpc/${name}`, {
+    method: 'POST', headers: { apikey: SUPA.key, 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(10_000)
+  });
+  if (!response.ok) throw new Error(`Supabase: ${response.status}`);
+  return response.json();
+}
+
 /** Узнаёт адрес компьютера заново: домашний адрес может смениться. true — адрес стал другим. */
 export async function locate() {
   if (conn.mode !== 'remote') return false;
   try {
-    const response = await fetch(SUPA.url + '/rest/v1/rpc/krug_get_addr', {
-      method: 'POST', headers: { apikey: SUPA.key, 'Content-Type': 'application/json' }, body: JSON.stringify({ home: saved.home }), signal: AbortSignal.timeout(10_000)
-    });
-    const [row] = await response.json();
+    const [row] = await rpc('krug_get_addr', { home: saved.home });
     if (!row || !SECURE.test(row.url)) return false;
     conn.seen = row.seen;
     if (row.url === saved.base) return false;

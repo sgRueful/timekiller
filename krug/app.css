@@ -101,3 +101,9 @@ dialog::backdrop { background: #000a; }
 #people li { display: flex; align-items: center; gap: 4px; border-top: 1px solid var(--line); padding: 6px 0; }
 #people li span { flex: 1; overflow-wrap: anywhere; }
 #people small { color: var(--soft); display: block; }
+.code { font-size: 22px; font-weight: 600; letter-spacing: .06em; font-variant-numeric: tabular-nums; }
+.code::placeholder { font-weight: 400; opacity: .45; }
+#install ol { margin: 0; padding-left: 22px; list-style: decimal; display: grid; gap: 10px; }
+#install-code { display: grid; gap: 6px; }
+#install-code .row { align-items: center; }
+.gate .hint { text-align: left; padding: 0; font-size: 14px; }

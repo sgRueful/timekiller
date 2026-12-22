@@ -1,5 +1,5 @@
 // Окно владельца: приглашения и участники.
-import { api } from './api.js?v=1';
+import { api } from './api.js?v=2';
 const $ = id => document.getElementById(id);
 
 export function setupPeople(el, linkBase) {
@@ -10,10 +10,14 @@ export function setupPeople(el, linkBase) {
   };
   const button = (text, action) => el('button', { textContent: text, onclick: e => act(e.target, action) });
 
+  let message = ''; // то, что владелец отправит человеку: ссылка и код
   async function createLink(body, name) {
-    const { token } = await api('POST', '/api/invites', body);
+    const { token, code, codeReady } = await api('POST', '/api/invites', body);
     $('link').value = linkBase() + token;
-    $('link-note').textContent = `Одноразовая ссылка${name ? ` для «${name}»` : ''}. Отправьте её лично: войдёт тот, кто откроет первым. Позже показать её снова нельзя.`;
+    $('link-note').textContent = `Приглашение${name ? ` для «${name}»` : ''}, один раз. Отправьте лично: войдёт тот, кто введёт первым. Позже показать его снова нельзя.`
+      + (codeReady ? '' : ' Код сейчас не сработает, нет связи со справочником: отправьте ссылку.');
+    $('link-code').textContent = codeReady ? code : '';
+    message = $('link').value + (codeReady ? `\nКод для входа: ${code}` : '');
     $('copy').textContent = 'Скопировать';
     $('link-box').hidden = false;
   }
@@ -21,7 +25,7 @@ export function setupPeople(el, linkBase) {
     const { members, invites } = await api('GET', '/api/people');
     $('members').replaceChildren(...members.map(m => el('li', {},
       el('span', { textContent: m.name }, (m.isOwner || m.blocked) && el('small', { textContent: m.isOwner ? 'владелец' : 'доступ закрыт' })),
-      !m.blocked && button('Ссылка для входа', () => createLink({ userId: m.id }, m.name)),
+      !m.blocked && button('Новый код', () => createLink({ userId: m.id }, m.name)),
       !m.isOwner && button(m.blocked ? 'Вернуть доступ' : 'Закрыть доступ', async () => {
         if (!m.blocked && !confirm(`Закрыть доступ для «${m.name}»? Чат сразу закроется на всех устройствах участника.`)) return;
         await api('POST', `/api/people/${m.id}/block`, { blocked: !m.blocked });
@@ -41,7 +45,7 @@ export function setupPeople(el, linkBase) {
     act(e.submitter, async () => { await createLink({ name }, name); $('invite-name').value = ''; });
   };
   $('copy').onclick = async () => {
-    try { await navigator.clipboard.writeText($('link').value); $('copy').textContent = 'Скопировано'; }
+    try { await navigator.clipboard.writeText(message); $('copy').textContent = 'Скопировано'; }
     catch { $('link').select(); $('copy').textContent = 'Нажмите Ctrl+C'; } // по http буфер недоступен
   };
 }

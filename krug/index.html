@@ -12,7 +12,7 @@
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="app.css?v=1">
+<link rel="stylesheet" href="app.css?v=2">
 </head>
 <body>
 <section id="gate" class="gate" hidden>
@@ -23,7 +23,36 @@
     <p id="gate-error" class="error" role="alert"></p>
     <button class="primary">Войти</button>
   </form>
+  <form id="link-form" hidden>
+    <label>Код приглашения<input id="link-paste" class="code" required autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="K7QM-4F2X-9T"></label>
+    <p class="hint">Можно вставить и ссылку целиком.</p>
+    <p id="link-error" class="error" role="alert"></p>
+    <button class="primary">Продолжить</button>
+  </form>
   <button id="gate-retry" class="primary" hidden>Повторить</button>
+</section>
+
+<section id="install" class="gate" hidden>
+  <h1>Сначала установите «Круг»</h1>
+  <p id="install-text" role="status"></p>
+  <div id="install-code" hidden>
+    <p>Ваш код. Скопируйте или запишите его:</p>
+    <div class="row"><b id="install-code-value" class="code"></b><button id="install-copy">Скопировать</button></div>
+  </div>
+  <button id="install-button" class="primary" hidden>Установить</button>
+  <ol id="install-android" hidden>
+    <li>Откройте меню браузера: три точки «⋮».</li>
+    <li>Выберите «Установить приложение» или «Добавить на главный экран».</li>
+    <li>Откройте «Круг» с нового значка и введите код.</li>
+  </ol>
+  <ol id="install-ios" hidden>
+    <li>Нажмите «Поделиться»: квадрат со стрелкой вверх. Если её не видно, сначала нажмите «•••».</li>
+    <li>Выберите «На экран „Домой“» и нажмите «Добавить».</li>
+    <li>Откройте «Круг» с нового значка и введите код.</li>
+  </ol>
+  <p class="hint">Нет такого пункта? Откройте эту страницу в Safari или Chrome. Уже установили? Откройте «Круг» с экрана телефона.</p>
+  <button id="install-skip">Войти без установки</button>
+  <p class="hint">Если поставите значок позже, может понадобиться новый код.</p>
 </section>
 
 <div id="app" class="app" hidden>
@@ -75,10 +104,11 @@
   <div class="side-head"><b>Участники</b><button id="people-close">Закрыть</button></div>
   <form id="invite-form" class="row">
     <input id="invite-name" maxlength="40" placeholder="Кого пригласить (имя)" aria-label="Имя">
-    <button class="primary">Создать ссылку</button>
+    <button class="primary">Пригласить</button>
   </form>
   <div id="link-box" hidden>
     <p id="link-note"></p>
+    <p id="link-code" class="code"></p>
     <div class="row"><input id="link" readonly aria-label="Ссылка"><button id="copy" class="primary">Скопировать</button></div>
   </div>
   <p id="people-error" class="error" role="alert"></p>
@@ -86,6 +116,6 @@
   <h2 id="invites-title">Ждут входа</h2>
   <ul id="invites"></ul>
 </dialog>
-<script type="module" src="app.js?v=1"></script>
+<script type="module" src="app.js?v=2"></script>
 </body>
 </html>

@@ -1,9 +1,10 @@
-import { api } from './api.js?v=1';
-import { conn, connect } from './conn.js?v=1';
-import { startLive } from './live.js?v=1';
-import { createOutbox } from './outbox.js?v=1';
-import { sortByTaken } from './taken.js?v=1';
-import { setupPeople } from './people.js?v=1';
+import { api } from './api.js?v=2';
+import { conn, connect, findHome } from './conn.js?v=2';
+import { needsInstall, showInstall } from './install.js?v=2';
+import { startLive } from './live.js?v=2';
+import { createOutbox } from './outbox.js?v=2';
+import { sortByTaken } from './taken.js?v=2';
+import { setupPeople } from './people.js?v=2';
 
 const $ = id => document.getElementById(id);
 const GRID_LIMIT = 9; // больше фото в ленте не показываем, остальные — в просмотре
@@ -15,20 +16,55 @@ function el(tag, props = {}, ...children) {
 }
 
 // Экран: загрузка → приглашение | нет доступа | нет связи | приложение.
-function gate({ title, text = '', form = false, askName = false, name = '', retry = null }) {
-  $('app').hidden = true; $('gate').hidden = false;
+function gate({ title, text = '', form = false, askName = false, name = '', retry = null, paste = false }) {
+  $('app').hidden = $('install').hidden = true; $('gate').hidden = false;
   $('gate-title').textContent = title; $('gate-text').textContent = text;
+  $('link-form').hidden = !paste;
   $('gate-form').hidden = !form; $('gate-name-row').hidden = !askName;
   $('gate-name').value = name; $('gate-name').required = askName;
   $('gate-retry').hidden = !retry; $('gate-retry').onclick = retry;
 }
-const noAccess = () => gate({ title: 'Круг', text: 'Это закрытый чат. Чтобы войти, откройте ссылку-приглашение от владельца.' });
+function noAccess() {
+  if (conn.mode !== 'local' && needsInstall()) return install(null);
+  gate({ title: 'Круг', text: 'Это закрытый чат. Чтобы войти, введите код, который прислал владелец.', paste: true });
+}
+function install(token) {
+  $('app').hidden = $('gate').hidden = true;
+  showInstall({ code: asCode(token)?.replace(/^(.{4})(.{4})/, '$1-$2-'), onSkip: () => token ? boot() : noAccess() });
+}
+
+// Код: 10 символов; дефисы, строчные буквы и путаница O/0, I/L/1 прощаются (то же правило в Directory.cs).
+function asCode(text) {
+  const clean = (text ?? '').replace(/[^0-9a-z]/gi, '').toUpperCase();
+  return clean.length === 10 ? clean.replaceAll('O', '0').replace(/[IL]/g, '1') : null;
+}
+$('link-form').onsubmit = async e => {
+  e.preventDefault();
+  const text = $('link-paste').value, fail = message => { $('link-error').textContent = message; };
+  let hash = text.match(/#(\S*invite=[0-9a-z-]+)/i)?.[1];
+  if (!hash) {
+    const code = asCode(text);
+    if (!code) return fail('В коде 10 букв и цифр. Проверьте, всё ли введено.');
+    hash = 'invite=' + code;
+    if (conn.mode !== 'local') {
+      const button = e.submitter; button.disabled = true; fail('');
+      try {
+        const home = await findHome(code);
+        if (!home) return fail('Такого кода нет или его срок истёк. Проверьте символы или попросите новый.');
+        hash = `h=${home.replaceAll('-', '')}&${hash}`;
+      } catch { return fail('Нет связи. Проверьте интернет и попробуйте ещё раз.'); }
+      finally { button.disabled = false; }
+    }
+  }
+  history.replaceState(null, '', '#' + hash);
+  location.reload();
+};
 
 const INVITE_TEXT = {
-  used: 'По этой ссылке уже вошли. Каждая ссылка работает один раз, попросите новую.',
-  expired: 'Срок действия ссылки истёк. Попросите новую.',
-  revoked: 'Ссылка отозвана. Попросите новую.',
-  notFound: 'Ссылка неверная. Проверьте, что она скопирована целиком.'
+  used: 'По этому коду уже вошли. Каждый код работает один раз, попросите новый.',
+  expired: 'Срок действия кода истёк. Попросите новый.',
+  revoked: 'Приглашение отозвано. Попросите новый код.',
+  notFound: 'Код неверный. Проверьте, всё ли скопировано.'
 };
 
 const RETRY_MS = 15_000;
@@ -61,11 +97,12 @@ async function showInvite(token) {
   if (invite.status !== 'active') {
     const me = await api('GET', '/api/me').catch(() => null);
     if (me) { clearHash(); return start(me); } // свою же старую ссылку открыли повторно
-    return gate({ title: 'Войти не получится', text: INVITE_TEXT[invite.status] });
+    return gate({ title: 'Войти не получится', text: INVITE_TEXT[invite.status], paste: true });
   }
+  if (conn.mode === 'remote' && needsInstall()) return install(token);
   gate({
     title: invite.isLogin ? `С возвращением${invite.name ? ', ' + invite.name : ''}` : 'Вас пригласили в «Круг»',
-    text: invite.isLogin ? 'Ссылка откроет вход на этом устройстве.' : 'Фото и разговоры только для своих. Имя увидят остальные участники.',
+    text: invite.isLogin ? 'Этот код откроет вход на этом устройстве.' : 'Фото и разговоры только для своих. Имя увидят остальные участники.',
     form: true, askName: !invite.isLogin, name: invite.name
   });
   $('gate-form').onsubmit = async e => {
@@ -96,7 +133,7 @@ async function start(user) {
   let page;
   try { page = await api('GET', '/api/messages'); }
   catch (e) { return cannotOpen(e); }
-  $('gate').hidden = true; $('app').hidden = false; $('people-open').hidden = !me.isOwner;
+  $('gate').hidden = $('install').hidden = true; $('app').hidden = false; $('people-open').hidden = !me.isOwner;
   page.items.forEach(m => messages.set(m.id, m));
   hasMore = page.hasMore;
   renderFeed(); toBottom();
