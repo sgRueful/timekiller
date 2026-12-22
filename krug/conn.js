@@ -36,7 +36,7 @@ export async function findHome(code) {
 }
 async function rpc(name, body) {
   const response = await fetch(`${SUPA.url}/rest/v1/rpc/${name}`, {
-    method: 'POST', headers: { apikey: SUPA.key, 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(10_000)
+    method: 'POST', headers: { apikey: SUPA.key, 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout?.(10_000) /* iOS до 16: без предела ожидания */
   });
   if (!response.ok) throw new Error(`Supabase: ${response.status}`);
   return response.json();

@@ -1,7 +1,7 @@
 // Соединение с сервером: connecting → online ⇄ reconnecting; closed — только при потере доступа.
 // Поток читаем через fetch: EventSource не умеет передавать токен входа.
 // Сервер шлёт ping раз в 20 с. Тишина дольше 45 с — обрыв, который браузер не заметил.
-import { conn, locate } from './conn.js?v=3';
+import { conn, locate } from './conn.js?v=4';
 const SILENCE_MS = 45_000;
 
 export function startLive({ after, onEvent, onState, onDenied, onMoved }) {
