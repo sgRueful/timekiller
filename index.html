@@ -59,6 +59,14 @@ body.hub{overflow-y:auto;background:radial-gradient(130% 70% at 50% 0%,var(--fel
 .acts{display:grid;gap:8px;margin-top:auto}
 .lvls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
 .cap{font-size:13px;color:var(--mute);margin:2px 0 -2px}
+.krug{display:grid;grid-template-columns:minmax(0,300px) 1fr auto;align-items:center;gap:8px 24px;margin:4px 0 26px;color:var(--ink);text-decoration:none}
+.krug:hover .kgo{filter:brightness(1.08)}.krug:focus-visible{outline:2px solid var(--acc);outline-offset:3px}
+.krug .kart svg{display:block;width:100%}
+.krug .ph rect{fill:#fdf8f0;filter:drop-shadow(0 2px 4px rgba(0,0,0,.45))}
+.krug .bub{fill:var(--acc)}.krug .dot{stroke:var(--bar);stroke-width:7;stroke-linecap:round}
+.krug .ktxt{display:grid;gap:8px}.krug .ktxt b{font-size:38px;line-height:1}.krug .desc{font-size:17px}
+.krug .kgo{background:var(--acc);color:var(--bar);font-weight:600;border-radius:12px;min-height:50px;padding:0 28px;display:grid;place-items:center}
+@media(max-width:700px){.krug{grid-template-columns:1fr}.krug .kart{max-width:300px;width:100%;margin:0 auto}}
 .more{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:28px;padding-top:20px;border-top:1px solid rgba(255,255,255,.09)}
 @media(max-width:560px){.more{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .more button{min-height:56px;font-size:16px}
@@ -70,6 +78,16 @@ body.hub{overflow-y:auto;background:radial-gradient(130% 70% at 50% 0%,var(--fel
   <button id="bPl" class="chip" aria-label="Игроки и статистика">Игрок</button>
 </header>
 <div class="wrap">
+  <a class="tile krug" href="krug/">
+    <span class="kart" aria-hidden="true"><svg viewBox="0 0 300 150">
+      <g class="ph" transform="rotate(-11 80 82)"><rect x="34" y="34" width="92" height="98" rx="5"/><path fill="#8fc1d6" d="M41 41h78v66H41z"/><circle cx="101" cy="57" r="8" fill="#fbe7a8"/><path fill="#4f8a70" d="M41 107V88l22-23 20 21 13-11 23 22v10z"/></g>
+      <g class="ph" transform="rotate(10 222 82)"><rect x="176" y="34" width="92" height="98" rx="5"/><path fill="#e9a36b" d="M183 41h78v66h-78z"/><circle cx="222" cy="86" r="15" fill="#fbe0a0"/><path fill="#2f6480" d="M183 87h78v20h-78z"/><path fill="#fbe0a0" opacity=".6" d="M208 91h28v3h-28zM213 98h18v3h-18z"/></g>
+      <g class="ph" transform="rotate(-2 150 74)"><rect x="100" y="16" width="100" height="108" rx="5"/><path fill="#d9c2a0" d="M108 24h84v72h-84z"/><circle cx="135" cy="58" r="12" fill="#7a4a34"/><path fill="#b8432f" d="M115 96c0-16 9-24 20-24s20 8 20 24z"/><circle cx="165" cy="62" r="11" fill="#c98a3c"/><path fill="#2f6ea3" d="M147 96c0-14 8-21 18-21s18 7 18 21z"/></g>
+      <path class="bub" d="M196 8h60a12 12 0 0 1 12 12v14a12 12 0 0 1-12 12h-40l-14 11 2-11h-8a12 12 0 0 1-12-12V20a12 12 0 0 1 12-12z"/><path class="dot" d="M207 27h.1M226 27h.1M245 27h.1"/>
+    </svg></span>
+    <span class="ktxt"><b>Круг</b><span class="desc">Фото и разговоры для своих. Вход по приглашению.</span></span>
+    <span class="kgo">Открыть</span>
+  </a>
   <div class="sech"><img src="sections/solitaire.webp" alt="" class="secimg tilt"><h2 class="sec">Пасьянсы</h2></div>
   <section class="games">
     <article class="tile">

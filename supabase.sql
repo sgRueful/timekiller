@@ -119,3 +119,41 @@ end $$;
 revoke all on function public.bg_move(uuid, integer, jsonb, smallint, boolean) from public;
 grant execute on function public.bg_move(uuid, integer, jsonb, smallint, boolean) to anon;
 grant select, insert on public.bg_games to anon;
+
+-- «Круг»: адрес домашнего компьютера, где лежат фото и переписка. Самих данных здесь нет.
+-- Таблица закрыта для чтения: адрес выдаёт krug_get_addr и только тому, кто знает номер «Круга» из приглашения.
+-- Строку «Круга» добавляет владелец файлом supabase-register.sql, который создаёт программа.
+create table if not exists public.krug_home (
+  id uuid primary key,
+  secret_hash text not null,          -- sha256 секрета, сам секрет только на домашнем компьютере
+  url text,
+  seen_at timestamptz
+);
+alter table public.krug_home enable row level security;
+revoke all on public.krug_home from anon;
+
+-- Сообщить адрес. Внешний IP берётся из соединения, если программа не назвала его сама.
+create or replace function public.krug_set_addr(home uuid, secret text, port integer, ip text default null)
+returns text language plpgsql security definer set search_path = public as $$
+declare
+  h json := nullif(current_setting('request.headers', true), '')::json;
+  a inet := coalesce(nullif(ip, ''), h->>'cf-connecting-ip', trim(split_part(h->>'x-forwarded-for', ',', 1)))::inet;
+  v text;
+begin
+  if a is null or family(a) <> 4 or port not between 1 and 65535 then raise exception 'bad address' using errcode = '22023'; end if;
+  update public.krug_home k
+     set url = 'https://' || host(a) || case when port = 443 then '' else ':' || port end, seen_at = now()
+   where k.id = home and k.secret_hash = encode(sha256(convert_to(secret, 'UTF8')), 'hex')
+  returning k.url into v;
+  if v is null then raise exception 'unknown home' using errcode = 'PT403'; end if; -- PostgREST ответит кодом 403
+  return v;
+end $$;
+
+create or replace function public.krug_get_addr(home uuid)
+returns table (url text, seen timestamptz) language sql stable security definer set search_path = public as $$
+  select k.url, k.seen_at from public.krug_home k where k.id = home and k.url is not null
+$$;
+revoke all on function public.krug_set_addr(uuid, text, integer, text) from public;
+revoke all on function public.krug_get_addr(uuid) from public;
+grant execute on function public.krug_set_addr(uuid, text, integer, text) to anon;
+grant execute on function public.krug_get_addr(uuid) to anon;
