@@ -1,12 +1,12 @@
-import { api } from './api.js?v=7';
-import { conn, connect, findHome } from './conn.js?v=7';
-import { needsInstall, showInstall } from './install.js?v=7';
-import { startLive } from './live.js?v=7';
-import { createOutbox } from './outbox.js?v=7';
-import { sortByTaken } from './taken.js?v=7';
-import { setupPeople } from './people.js?v=7';
-import { startPush, stopPush } from './push.js?v=7';
-import { viewer } from './viewer.js?v=7';
+import { api } from './api.js?v=8';
+import { conn, connect, findHome } from './conn.js?v=8';
+import { needsInstall, showInstall } from './install.js?v=8';
+import { startLive } from './live.js?v=8';
+import { createOutbox } from './outbox.js?v=8';
+import { sortByTaken } from './taken.js?v=8';
+import { setupPeople } from './people.js?v=8';
+import { startPush, stopPush } from './push.js?v=8';
+import { viewer } from './viewer.js?v=8';
 
 const $ = id => document.getElementById(id);
 const GRID_LIMIT = 15; // больше фото в ленте не показываем, остальные — в просмотре
@@ -249,6 +249,7 @@ function receive(m) {
   if (bottom || m.authorId === me.id) toBottom(); else $('to-bottom').hidden = false;
 }
 function forget(id) { // сообщение удалено: закрыть его фото, снять начатые правку и ответ, поправить цитаты
+  expanded.delete(id);
   if (viewer.postId === id) viewer.close();
   if (editing?.post.id === id) {
     const lost = editChanged();
@@ -293,6 +294,7 @@ function messageNode(m) {
     !mine && el('button', { className: 'author', title: `Показать только: ${m.author}`, textContent: m.author, onclick: () => setFilter(m.authorId) }),
     m.reply && quoteNode(m.reply, () => goTo(m.reply.id)),
     m.photos.length > 0 && photoGrid(m),
+    m.photos.length > GRID_LIMIT && expandButton(m),
     m.text && el('div', { className: 'text', textContent: m.text }),
     el('div', { className: 'meta' }, el('button', { textContent: 'Ответить', onclick: () => setReply(m) }), editButton(m), deleteButton(m),
       el('time', { textContent: (m.edited ? 'изменено ' : '') + time(m.createdAt) })));
@@ -304,10 +306,24 @@ function quoteNode(r, onclick) {
     r.photoId && el('img', { src: conn.photo(r.photoId, 'thumb'), alt: '' }),
     el('span', {}, !r.deleted && el('b', { textContent: r.author }), el('i', { textContent: text })));
 }
+const expanded = new Set(); // id сообщений, у которых показаны все фото; остальные свёрнуты до GRID_LIMIT
+function expandButton(m) {
+  const open = expanded.has(m.id);
+  return el('button', { className: 'expand', ariaExpanded: String(open), textContent: open ? 'Скрыть' : `Показать все ${m.photos.length} фото`, onclick: e => {
+    if (open) expanded.delete(m.id); else expanded.add(m.id);
+    // Развернули — на месте остаются плитки, свернули — сама кнопка: лента под пальцем не прыгает.
+    const mark = node => node.querySelector(open ? '.expand' : '.photos').getBoundingClientRect().top;
+    const before = mark(e.target.closest('.msg'));
+    rendered.delete(m.id); renderFeed();
+    const { node } = rendered.get(m.id);
+    node.querySelector('.expand').focus({ preventScroll: true });
+    scroll.scrollTop += mark(node) - before;
+  } });
+}
 function photoGrid(m) {
-  const hidden = Math.max(0, m.photos.length - GRID_LIMIT);
+  const all = expanded.has(m.id), hidden = all ? 0 : Math.max(0, m.photos.length - GRID_LIMIT);
   const shown = hidden ? m.photos.slice(0, GRID_LIMIT) : m.photos;
-  const grid = el('div', { className: m.photos.length > 10 ? 'photos many' : 'photos' }, ...shown.map((p, i) => {
+  const grid = el('div', { className: m.photos.length > 10 ? `photos many ${all ? 'all' : ''}` : 'photos' }, ...shown.map((p, i) => {
     const more = hidden > 0 && i === GRID_LIMIT - 1;
     return el('button', {
       ariaLabel: more ? `Ещё ${hidden} фото` : `Открыть фото ${i + 1} из ${m.photos.length}`, onclick: () => openViewer(m, i)

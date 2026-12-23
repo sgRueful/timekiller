@@ -1,8 +1,8 @@
 // Уведомления на этом устройстве.
 // Состояния: unsupported (нет в браузере или страница открыта с компьютера с данными) | denied (запрещены в настройках) | off ⇄ on.
 // Правда — подписка в браузере; сервер хранит её копию и получает заново при каждом запуске.
-import { api } from './api.js?v=7';
-import { conn } from './conn.js?v=7';
+import { api } from './api.js?v=8';
+import { conn } from './conn.js?v=8';
 const $ = id => document.getElementById(id);
 const CHOICE = 'krug-push'; // on — включали, later — отложили предложение
 

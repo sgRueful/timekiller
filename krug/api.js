@@ -1,4 +1,4 @@
-import { conn } from './conn.js?v=7';
+import { conn } from './conn.js?v=8';
 
 // Обращения к серверу. Ошибка всегда ApiError: status = 0 — нет связи, иначе код HTTP.
 export class ApiError extends Error {
