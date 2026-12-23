@@ -1,9 +1,9 @@
 // Исходящие сообщения: queued → sending → (sent: запись исчезает) | failed → повтор | удаление.
 // Фото уходят по одному, их номера копятся в photoIds: повтор продолжает с места обрыва.
 // clientId не меняется при повторах, поэтому сервер не создаст дубль, даже если ответ потерялся.
-import { api, newId, upload } from './api.js?v=10';
-import { sortByTaken } from './taken.js?v=10';
-import { encode } from './encode.js?v=10';
+import { api, newId, upload } from './api.js?v=11';
+import { sortByTaken } from './taken.js?v=11';
+import { encode } from './encode.js?v=11';
 
 async function prepare(file) {
   try { return await encode(file); }

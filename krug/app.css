@@ -62,6 +62,10 @@ main { grid-area: 3 / 1; overflow-y: auto; padding: 12px 16px; overflow-anchor: 
 .msg { align-self: flex-start; max-width: min(480px, 88%); background: var(--panel); border-radius: 14px; padding: 8px 12px; overflow-wrap: anywhere; }
 .msg.mine { align-self: flex-end; background: var(--mine); }
 .msg.has-photos { width: 480px; }
+/* Полоса отделяет посты с фото. Короткая переписка остаётся плотной, у новой даты полосы нет. */
+.msg.has-photos + .msg, .msg + .msg.has-photos { position: relative; margin-top: 32px; }
+.msg.has-photos + .msg::before, .msg + .msg.has-photos::before { content: ''; position: absolute; left: 0; top: -20px; width: min(480px, .88 * (100vw - 32px)); height: 1px; opacity: .6; background: var(--soft); }
+.msg.mine::before { left: auto !important; right: 0; }
 .msg .author { font-weight: 600; font-size: 14px; color: var(--accent); }
 button.author { display: block; min-height: 32px; margin: -4px -8px 0; padding: 0 8px; }
 .text { white-space: pre-wrap; }
@@ -84,7 +88,7 @@ button.author { display: block; min-height: 32px; margin: -4px -8px 0; padding: 
 .photos b { position: absolute; inset: 0; display: grid; place-items: center; background: #0009; color: #fff; font-size: 24px; }
 .photos img { width: 100%; height: 100%; object-fit: cover; display: block; }
 progress { width: 100%; accent-color: var(--accent); }
-#to-bottom { grid-area: 3 / 1; place-self: end center; margin-bottom: 12px; background: var(--accent); color: var(--on-accent); }
+#to-bottom { grid-area: 3 / 1; position: relative; z-index: 1; place-self: end center; margin-bottom: 12px; background: var(--accent); color: var(--on-accent); }
 
 #composer { grid-row: 4; border-top: 1px solid var(--line); padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); }
 .attach { display: grid; place-items: center; min-height: 40px; padding: 0 12px; border-radius: 10px; color: var(--accent); cursor: pointer; }
