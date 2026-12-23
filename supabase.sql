@@ -132,7 +132,9 @@ create table if not exists public.krug_home (
 alter table public.krug_home enable row level security;
 revoke all on public.krug_home from anon;
 
--- Сообщить адрес. Внешний IP берётся из соединения, если программа не назвала его сама.
+alter table public.krug_home add column if not exists holder text; -- компьютер, который сейчас ведёт «Круг»
+
+-- Сообщить адрес (версия 1.0, без отметки ведущего). Внешний IP берётся из соединения, если программа не назвала его сама.
 create or replace function public.krug_set_addr(home uuid, secret text, port integer, ip text default null)
 returns text language plpgsql security definer set search_path = public as $$
 declare
@@ -148,6 +150,44 @@ begin
   if v is null then raise exception 'unknown home' using errcode = 'PT403'; end if; -- PostgREST ответит кодом 403
   return v;
 end $$;
+
+-- Стать ведущим и сообщить адрес: внешний IP или туннель. Данные «Круга» могут лежать на двух компьютерах,
+-- но работать должен один. Ведущий напоминает о себе раз в 5 минут; через 8 минут тишины его место свободно.
+create or replace function public.krug_hold(home uuid, secret text, pc text, port integer, ip text default null, tunnel text default null)
+returns text language plpgsql security definer set search_path = public as $$
+declare
+  h json := nullif(current_setting('request.headers', true), '')::json;
+  a inet := coalesce(nullif(ip, ''), h->>'cf-connecting-ip', trim(split_part(h->>'x-forwarded-for', ',', 1)))::inet;
+  k public.krug_home;
+  v text := tunnel;
+begin
+  if coalesce(length(pc), 0) not between 1 and 100 then raise exception 'bad pc' using errcode = '22023'; end if;
+  if v is null then
+    if a is null or family(a) <> 4 or port not between 1 and 65535 then raise exception 'bad address' using errcode = '22023'; end if;
+    v := 'https://' || host(a) || case when port = 443 then '' else ':' || port end;
+  elsif v !~ '^https://[a-z0-9-]+(\.[a-z0-9-]+)+$' or length(v) > 200 then
+    raise exception 'bad tunnel' using errcode = '22023';
+  end if;
+  select * into k from public.krug_home t
+   where t.id = home and t.secret_hash = encode(sha256(convert_to(secret, 'UTF8')), 'hex') for update;
+  if not found then raise exception 'unknown home' using errcode = 'PT403'; end if;
+  if k.holder <> pc and k.seen_at > now() - interval '8 minutes' then
+    raise exception '%', k.holder using errcode = 'PT409'; -- PostgREST ответит кодом 409, в message — имя ведущего
+  end if;
+  update public.krug_home t set url = v, seen_at = now(), holder = pc where t.id = home;
+  return v;
+end $$;
+
+-- Программа остановлена: место ведущего свободно. Адрес остаётся.
+create or replace function public.krug_release(home uuid, secret text, pc text)
+returns void language sql security definer set search_path = public as $$
+  update public.krug_home t set holder = null
+   where t.id = home and t.holder = pc and t.secret_hash = encode(sha256(convert_to(secret, 'UTF8')), 'hex')
+$$;
+revoke all on function public.krug_hold(uuid, text, text, integer, text, text) from public;
+revoke all on function public.krug_release(uuid, text, text) from public;
+grant execute on function public.krug_hold(uuid, text, text, integer, text, text) to anon;
+grant execute on function public.krug_release(uuid, text, text) to anon;
 
 create or replace function public.krug_get_addr(home uuid)
 returns table (url text, seen timestamptz) language sql stable security definer set search_path = public as $$

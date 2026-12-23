@@ -1,13 +1,13 @@
-import { api } from './api.js?v=9';
-import { conn, connect, findHome } from './conn.js?v=9';
-import { needsInstall, showInstall } from './install.js?v=9';
-import { startLive } from './live.js?v=9';
-import { createOutbox } from './outbox.js?v=9';
-import { sortByTaken } from './taken.js?v=9';
-import { previewOf } from './preview.js?v=9';
-import { setupPeople } from './people.js?v=9';
-import { startPush, stopPush } from './push.js?v=9';
-import { viewer } from './viewer.js?v=9';
+import { api } from './api.js?v=10';
+import { conn, connect, findHome } from './conn.js?v=10';
+import { needsInstall, showInstall } from './install.js?v=10';
+import { startLive } from './live.js?v=10';
+import { createOutbox } from './outbox.js?v=10';
+import { sortByTaken } from './taken.js?v=10';
+import { previewOf } from './preview.js?v=10';
+import { setupPeople } from './people.js?v=10';
+import { startPush, stopPush } from './push.js?v=10';
+import { viewer } from './viewer.js?v=10';
 
 const $ = id => document.getElementById(id);
 const GRID_LIMIT = 15; // больше фото в ленте не показываем, остальные — в просмотре
@@ -371,13 +371,21 @@ new ResizeObserver(() => { if (stuck) toBottom(); }).observe(scroll);
 // ---------- Отправка ----------
 const outbox = createOutbox({
   onChange: renderOutbox,
+  onProgress: renderProgress,
   onSent: receive
 });
+const sendingLabel = item => `Отправляем фото: ${Math.min(item.photoIds.length + 1, item.files.length)} из ${item.files.length}`;
+function renderProgress(item) { // приходит десятки раз в секунду: меняем только полоску и подпись, не весь список
+  const node = $('outbox').children[outbox.items.indexOf(item)], bar = node?.querySelector('progress');
+  if (!bar) return;
+  bar.value = item.progress;
+  node.querySelector('.meta').textContent = sendingLabel(item);
+}
 function outgoingNode(item) {
   const total = item.files.length;
   const label = {
     queued: 'Ждёт отправки…', failed: item.error,
-    sending: total ? `Отправляем фото: ${Math.min(item.photoIds.length + 1, total)} из ${total}` : 'Отправляем…'
+    sending: total ? sendingLabel(item) : 'Отправляем…'
   }[item.state];
   return el('li', { className: 'msg mine' },
     item.reply && quoteNode(item.reply),
