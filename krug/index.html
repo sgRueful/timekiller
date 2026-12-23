@@ -12,7 +12,7 @@
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="app.css?v=6">
+<link rel="stylesheet" href="app.css?v=7">
 </head>
 <body>
 <section id="gate" class="gate" hidden>
@@ -83,9 +83,9 @@
     <div id="picked-bar" hidden><span id="picked-count" role="status"></span><button id="picked-clear" type="button">Убрать все</button></div>
     <ul id="picked" hidden></ul>
     <div class="row">
-      <label class="attach" title="Добавить фото"><span>Фото</span><input id="files" type="file" accept="image/*" multiple></label>
+      <label id="attach" class="attach" title="Добавить фото"><span>Фото</span><input id="files" type="file" accept="image/*" multiple></label>
       <textarea id="text" rows="1" maxlength="4000" placeholder="Сообщение" aria-label="Сообщение"></textarea>
-      <button class="primary">Отправить</button>
+      <button id="send" class="primary">Отправить</button>
     </div>
   </form>
 </div>
@@ -115,6 +115,6 @@
   <h2 id="invites-title">Ждут входа</h2>
   <ul id="invites"></ul>
 </dialog>
-<script type="module" src="app.js?v=6"></script>
+<script type="module" src="app.js?v=7"></script>
 </body>
 </html>

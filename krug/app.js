@@ -1,15 +1,15 @@
-import { api } from './api.js?v=6';
-import { conn, connect, findHome } from './conn.js?v=6';
-import { needsInstall, showInstall } from './install.js?v=6';
-import { startLive } from './live.js?v=6';
-import { createOutbox } from './outbox.js?v=6';
-import { sortByTaken } from './taken.js?v=6';
-import { setupPeople } from './people.js?v=6';
-import { startPush, stopPush } from './push.js?v=6';
-import { viewer } from './viewer.js?v=6';
+import { api } from './api.js?v=7';
+import { conn, connect, findHome } from './conn.js?v=7';
+import { needsInstall, showInstall } from './install.js?v=7';
+import { startLive } from './live.js?v=7';
+import { createOutbox } from './outbox.js?v=7';
+import { sortByTaken } from './taken.js?v=7';
+import { setupPeople } from './people.js?v=7';
+import { startPush, stopPush } from './push.js?v=7';
+import { viewer } from './viewer.js?v=7';
 
 const $ = id => document.getElementById(id);
-const GRID_LIMIT = 9; // больше фото в ленте не показываем, остальные — в просмотре
+const GRID_LIMIT = 15; // больше фото в ленте не показываем, остальные — в просмотре
 
 function el(tag, props = {}, ...children) {
   const node = Object.assign(document.createElement(tag), props);
@@ -233,26 +233,38 @@ const closeDialogs = () => { $('viewer').close(); $('people').close(); };
 
 function receive(m) {
   if (loading) { loading.events.push(m); return; }
-  if (m.deleted) forget(m.id);
+  if (m.deleted) forget(m.id); else updateQuotes(m);
   const isNew = m.id > newest && !m.deleted;
   if (isNew) { newest = m.id; authors.set(m.authorId, m.author); countUnread(m); }
   if (!matches(m)) {
     if (isNew && m.authorId !== me.id) fresh = true;
-    return m.deleted ? renderFeed() : renderAuthors();
+    return m.deleted || m.edited ? renderFeed() : renderAuthors(); // цитаты этого сообщения могут быть на экране
   }
   const known = messages.has(m.id);
   if (!known && (m.deleted || (hasMore && m.id < Math.min(...messages.keys())))) return; // старое, ещё не загружено
-  const stick = atBottom() || m.authorId === me.id;
+  const bottom = atBottom();
   if (m.deleted) messages.delete(m.id); else messages.set(m.id, m);
   renderFeed();
-  if (known || m.deleted) return;
-  if (stick) toBottom(); else $('to-bottom').hidden = false;
+  if (known || m.deleted) { if (bottom) toBottom(); return; } // после правки высота могла измениться
+  if (bottom || m.authorId === me.id) toBottom(); else $('to-bottom').hidden = false;
 }
-function forget(id) { // сообщение удалено: закрыть его фото, снять начатый ответ, поправить цитаты
+function forget(id) { // сообщение удалено: закрыть его фото, снять начатые правку и ответ, поправить цитаты
   if (viewer.postId === id) viewer.close();
+  if (editing?.post.id === id) {
+    const lost = editChanged();
+    endEdit();
+    if (lost) setTimeout(() => alert('Сообщение удалено, правка не сохранена.')); // сначала лента обновится
+  }
+  if (editing?.draft.reply?.id === id) editing.draft.reply = null;
   if (reply?.id === id) setReply(null);
   for (const m of messages.values())
     if (m.reply?.id === id) messages.set(m.id, { ...m, reply: { ...m.reply, deleted: true, text: '', photoId: null, photoCount: 0 } });
+}
+function updateQuotes(m) { // подпись изменили: цитаты в ответах и над полем ввода
+  for (const r of messages.values())
+    if (r.reply?.id === m.id && r.reply.text !== m.text) messages.set(r.id, { ...r, reply: { ...r.reply, text: m.text } });
+  if (editing?.draft.reply?.id === m.id) editing.draft.reply.text = m.text;
+  if (reply?.id === m.id) { reply.text = m.text; renderReply(); }
 }
 function countUnread(m) {
   if (!document.hidden || m.authorId === me.id) return;
@@ -282,7 +294,8 @@ function messageNode(m) {
     m.reply && quoteNode(m.reply, () => goTo(m.reply.id)),
     m.photos.length > 0 && photoGrid(m),
     m.text && el('div', { className: 'text', textContent: m.text }),
-    el('div', { className: 'meta' }, el('button', { textContent: 'Ответить', onclick: () => setReply(m) }), deleteButton(m), el('time', { textContent: time(m.createdAt) })));
+    el('div', { className: 'meta' }, el('button', { textContent: 'Ответить', onclick: () => setReply(m) }), editButton(m), deleteButton(m),
+      el('time', { textContent: (m.edited ? 'изменено ' : '') + time(m.createdAt) })));
 }
 /** Цитата: в сообщении — кнопка к исходному, над полем ввода — просто текст. */
 function quoteNode(r, onclick) {
@@ -292,9 +305,9 @@ function quoteNode(r, onclick) {
     el('span', {}, !r.deleted && el('b', { textContent: r.author }), el('i', { textContent: text })));
 }
 function photoGrid(m) {
-  const hidden = m.photos.length > GRID_LIMIT + 1 ? m.photos.length - GRID_LIMIT : 0; // «+1» не прячем: место то же
+  const hidden = Math.max(0, m.photos.length - GRID_LIMIT);
   const shown = hidden ? m.photos.slice(0, GRID_LIMIT) : m.photos;
-  const grid = el('div', { className: hidden ? 'photos many' : 'photos' }, ...shown.map((p, i) => {
+  const grid = el('div', { className: m.photos.length > 10 ? 'photos many' : 'photos' }, ...shown.map((p, i) => {
     const more = hidden > 0 && i === GRID_LIMIT - 1;
     return el('button', {
       ariaLabel: more ? `Ещё ${hidden} фото` : `Открыть фото ${i + 1} из ${m.photos.length}`, onclick: () => openViewer(m, i)
@@ -302,6 +315,10 @@ function photoGrid(m) {
   }));
   grid.style.setProperty('--ratio', `${m.photos[0].width} / ${m.photos[0].height}`);
   return grid;
+}
+function editButton(m) {
+  if (m.authorId !== me.id || m.edited === undefined) return null; // undefined — программа на компьютере ещё старая
+  return el('button', { textContent: 'Изменить', onclick: () => startEdit(m) });
 }
 function deleteButton(m) {
   if (m.authorId !== me.id && !me.isOwner) return null;
@@ -357,13 +374,14 @@ function outgoingNode(item) {
       el('button', { textContent: 'Убрать', onclick: () => outbox.discard(item) })));
 }
 function editFailed(item) { // вернуть в поле ввода, не теряя уже набранного
+  if (!leaveEdit()) return;
   outbox.discard(item);
-  $('text').value = [item.text, $('text').value].filter(Boolean).join('\n');
+  setText([item.text, $('text').value].filter(Boolean).join('\n'));
   pick(item.files);
   if (item.reply) { reply = item.reply; renderReply(); }
-  $('text').dispatchEvent(new Event('input'));
   $('text').focus();
 }
+const setText = value => { $('text').value = value; $('text').dispatchEvent(new Event('input')); }; // input подгоняет высоту поля
 function renderOutbox() {
   const stick = atBottom();
   $('outbox').replaceChildren(...outbox.items.map(outgoingNode));
@@ -375,15 +393,68 @@ addEventListener('beforeunload', e => { if (outbox.items.length) e.preventDefaul
 // Ответ: null ⇄ цитата, на которую отвечаем. Уходит вместе с сообщением.
 let reply = null;
 function setReply(m, photoId = null) {
+  if (m && !leaveEdit()) return;
   reply = m && { id: m.id, author: m.author, text: m.text, chosen: photoId, photoId: photoId ?? m.photos[0]?.id, photoCount: m.photos.length };
   renderReply();
   if (reply) $('text').focus();
 }
 function renderReply() {
-  $('reply-bar').hidden = !reply;
-  $('reply-quote').replaceChildren(...(reply ? [quoteNode(reply)] : []));
+  const quote = editing ? { author: 'Изменение', text: editing.post.text, photoId: editing.post.photos[0]?.id, photoCount: editing.post.photos.length } : reply;
+  $('reply-bar').hidden = !quote;
+  $('reply-quote').replaceChildren(...(quote ? [quoteNode(quote)] : []));
+  $('reply-cancel').ariaLabel = editing ? 'Отменить изменение' : 'Не отвечать на это сообщение';
 }
-$('reply-cancel').onclick = () => setReply(null);
+$('reply-cancel').onclick = () => { if (!editing) setReply(null); else if (!editing.saving) endEdit(); };
+
+// Поле ввода: новое сообщение (editing = null) ⇄ правка → сохраняем (saving) → новое сообщение | ошибка: снова правка.
+// draft — набранное до правки, вернётся после неё.
+let editing = null; // { post, draft: { text, reply, picked }, saving }
+const editChanged = () => $('text').value.trim() !== editing.post.text;
+function startEdit(m) {
+  if (editing?.post.id === m.id) return $('text').focus();
+  if (!leaveEdit()) return;
+  editing = { post: m, draft: { text: $('text').value, reply, picked }, saving: false };
+  reply = null; picked = [];
+  showEdit(m.text);
+  $('text').focus();
+}
+function endEdit() {
+  const { draft } = editing;
+  editing = null;
+  ({ reply, picked } = draft);
+  showEdit(draft.text);
+}
+function showEdit(text) {
+  renderReply(); renderPicked(); renderSaving(); setText(text);
+  $('attach').hidden = !!editing;
+  $('text').placeholder = editing?.post.photos.length ? 'Подпись' : 'Сообщение';
+  $('send').textContent = editing ? 'Сохранить' : 'Отправить';
+}
+function renderSaving() { $('text').readOnly = $('send').disabled = $('reply-cancel').disabled = !!editing?.saving; }
+/** Освобождает поле ввода от правки. false — человек решил её закончить или она уже сохраняется. */
+function leaveEdit() {
+  if (!editing) return true;
+  if (editing.saving || editChanged() && !confirm('Правка не сохранена. Отменить её?')) return false;
+  if (editing) endEdit();
+  return true;
+}
+async function saveEdit(text) {
+  const mine = editing;
+  if (mine.saving) return;
+  if (!editChanged()) return endEdit();
+  if (!text && !mine.post.photos.length) return alert('Сообщение не может быть пустым. Чтобы убрать его совсем, нажмите «Удалить».');
+  mine.saving = true; renderSaving();
+  try {
+    const m = await api('PATCH', '/api/messages/' + mine.post.id, { text });
+    if (editing === mine) endEdit();
+    if (!loading && messages.has(m.id)) receive(m); // иначе хватит события: сообщение могли тем временем удалить
+  } catch (e) {
+    if (editing !== mine) return; // удалили, пока сохраняли: об этом уже сказано
+    mine.saving = false; renderSaving();
+    alert(e.message); // текст остаётся в поле, можно нажать ещё раз
+  }
+}
+$('text').addEventListener('keydown', e => { if (e.key === 'Escape' && editing && !e.isComposing) leaveEdit(); });
 
 let picked = [];
 function renderPicked() {
@@ -395,6 +466,7 @@ function renderPicked() {
     el('button', { type: 'button', textContent: '×', ariaLabel: `Убрать ${file.name}`, onclick: () => { pick([], picked.filter(f => f !== file)); } }))));
 }
 async function pick(files, base = picked) {
+  if (editing) return; // у отправленного сообщения меняется только текст
   const images = [...files].filter(f => f.type.startsWith('image/'));
   if (base.length + images.length > me.maxPhotos) alert(`За один раз можно отправить не больше ${me.maxPhotos} фото. Лишние не добавлены.`);
   picked = [...base, ...images].slice(0, me.maxPhotos);
@@ -417,6 +489,7 @@ function setupInput(form, input, send) {
   form.addEventListener('submit', e => { e.preventDefault(); if (send(input.value.trim())) { input.value = ''; grow(); } });
 }
 setupInput($('composer'), $('text'), text => {
+  if (editing) { saveEdit(text); return false; } // поле очистит сама правка
   if (!text && !picked.length) return false;
   outbox.add(text, picked, reply);
   setReply(null);
