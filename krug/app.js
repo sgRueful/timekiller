@@ -1,12 +1,13 @@
-import { api } from './api.js?v=8';
-import { conn, connect, findHome } from './conn.js?v=8';
-import { needsInstall, showInstall } from './install.js?v=8';
-import { startLive } from './live.js?v=8';
-import { createOutbox } from './outbox.js?v=8';
-import { sortByTaken } from './taken.js?v=8';
-import { setupPeople } from './people.js?v=8';
-import { startPush, stopPush } from './push.js?v=8';
-import { viewer } from './viewer.js?v=8';
+import { api } from './api.js?v=9';
+import { conn, connect, findHome } from './conn.js?v=9';
+import { needsInstall, showInstall } from './install.js?v=9';
+import { startLive } from './live.js?v=9';
+import { createOutbox } from './outbox.js?v=9';
+import { sortByTaken } from './taken.js?v=9';
+import { previewOf } from './preview.js?v=9';
+import { setupPeople } from './people.js?v=9';
+import { startPush, stopPush } from './push.js?v=9';
+import { viewer } from './viewer.js?v=9';
 
 const $ = id => document.getElementById(id);
 const GRID_LIMIT = 15; // больше фото в ленте не показываем, остальные — в просмотре
@@ -474,11 +475,10 @@ $('text').addEventListener('keydown', e => { if (e.key === 'Escape' && editing &
 
 let picked = [];
 function renderPicked() {
-  $('picked').querySelectorAll('img').forEach(i => URL.revokeObjectURL(i.src));
   $('picked').hidden = $('picked-bar').hidden = !picked.length;
   $('picked-count').textContent = `Выбрано фото: ${picked.length} из ${me.maxPhotos}`;
   $('picked').replaceChildren(...picked.map(file => el('li', {},
-    el('img', { loading: 'lazy', decoding: 'async', src: URL.createObjectURL(file), alt: file.name }),
+    previewOf(file),
     el('button', { type: 'button', textContent: '×', ariaLabel: `Убрать ${file.name}`, onclick: () => { pick([], picked.filter(f => f !== file)); } }))));
 }
 async function pick(files, base = picked) {
