@@ -307,16 +307,18 @@ async function serverPlayers(wait,strict){
     const req=api('players?select=id,name,created_at&order=created_at.asc,id.asc&limit=2000');
     const rows=wait?await Promise.race([req,new Promise((_,no)=>setTimeout(()=>no(new Error('timeout')),wait))]):await req;
     const m=new Map();for(const r of rows){const k=nameKey(r.name);if(!m.has(k))m.set(k,r)}
-    linkPlayers(m);
+    linkPlayers(m,new Map(rows.map(r=>[r.id,r.name])));
     return m;
   }catch(e){if(strict)throw e;return new Map()}
 }
 // Игрок, созданный на этом телефоне, когда в базе уже было такое имя (например, без связи),
 // переводится на ту запись: партии, сохранённые игры и текущий игрок. Старые партии на сервере
 // всё равно засчитываются этому имени — сводка stats объединяет одинаковые имена.
-function linkPlayers(m){
+// Имя главнее в базе: если игрока там переименовали, телефон берёт новое имя по его id.
+function linkPlayers(m,names){
   const alias=lsGet(AKEY,{});let changed=false;
   for(const p of P.list){
+    const now=names.get(p.id);if(now&&now!==p.name){p.name=now;changed=true}
     const c=m.get(nameKey(p.name));
     if(!c||c.id===p.id||P.list.some(x=>x.id===c.id))continue;
     const old=p.id;alias[old]=c.id;p.id=c.id;p.name=c.name;if(P.cur===old)P.cur=c.id;changed=true;
