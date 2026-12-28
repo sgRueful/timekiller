@@ -343,6 +343,7 @@ function recordGame(g){
   g.finished_at=new Date().toISOString();
   const all=lsGet(GKEY,[]);all.push(g);if(all.length>3000)all.splice(0,all.length-3000);lsSet(GKEY,all);
   queue('games',g);
+  loadTotals(g.player_id);
 }
 function games(pid){return lsGet(GKEY,[]).filter(g=>realId(g.player_id)===pid)}
 const vkey=g=>(g.game||'spider')+':'+g.suits;
@@ -356,6 +357,42 @@ function summary(list){
       best:!w.length?null:b==='moves'?Math.min(...w.map(g=>g.moves)):b==='time'?time:Math.max(...w.map(g=>g.score))}; // score и level — наибольший score
   }
   return o;
+}
+// Счёт игрока со всех устройств: снимок сводки stats с сервера (хранится и без связи) + партии этого телефона, которых в снимке ещё нет:
+// законченные после него и ждавшие отправки в тот момент. Пока снимка нет — только партии этого телефона.
+const TKEY='solitaire-totals-v1',TOTALS_MS=30000;
+function totals(pid){
+  const t=lsGet(TKEY,{})[pid],list=games(pid);
+  if(pid&&SUPA.url&&SUPA.key&&Date.now()-(totalsTry[pid]||0)>TOTALS_MS)loadTotals(pid);
+  if(!t)return summary(list);
+  const wait=new Set(t.wait),extra=summary(list.filter(g=>Date.parse(g.finished_at)>t.at||wait.has(g.id))),n=x=>x==null?null:Number(x),s={};
+  const pick=(a,b,hi)=>a==null?b:b==null?a:hi?Math.max(a,b):Math.min(a,b);
+  for(const v of VARIANTS){
+    const r=t.rows.find(x=>x.game+':'+x.suits===v.k)||{},w=extra[v.k],m=BEST[v.game],time=pick(n(r.best_time),w.time,false);
+    s[v.k]={games:(n(r.games)||0)+w.games,wins:(n(r.wins)||0)+w.wins,time,
+      best:m==='time'?time:m==='moves'?pick(n(r.best_moves),w.best,false):pick(n(r.best_score),w.best,true)}; // score и level
+  }
+  return s;
+}
+// Обновить снимок. true — получилось. Если счёт изменился, страница перерисует его сама.
+const totalsTry={};
+async function loadTotals(pid){
+  if(!pid||!SUPA.url||!SUPA.key)return false;
+  totalsTry[pid]=Date.now();
+  try{
+    for(let again=0;;again++){
+      await sync();
+      for(let i=0;syncing&&i<50;i++)await new Promise(ok=>setTimeout(ok,100)); // отправку мог начать кто-то раньше
+      const at=Date.now(),wait=lsGet(QKEY,{games:[]}).games.map(g=>g.id);
+      const rows=await api(`stats?select=game,suits,games,wins,best_score,best_moves,best_time&player_id=eq.${encodeURIComponent(pid)}`);
+      if(again<2&&games(pid).some(g=>Date.parse(g.finished_at)>at))continue; // партия закончилась, пока ждали ответ: в снимке она или нет — неизвестно
+      const all=lsGet(TKEY,{});if(all[pid]&&all[pid].at>at)return true; // соседний запрос оказался свежее
+      const same=all[pid]&&JSON.stringify([all[pid].rows,all[pid].wait])===JSON.stringify([rows,wait]);
+      all[pid]={at,wait,rows};lsSet(TKEY,all);
+      if(!same&&P.cur===pid&&HK){if(HK.stats)HK.stats();if($('dlg')&&!$('dlg').hidden)dlgStats()}
+      return true;
+    }
+  }catch(_){return false}
 }
 // Рекорд строкой: «1104», «87 ходов», «1:23»
 function bestText(game,b){return b==null?'—':BEST[game]==='moves'?`${b} ${plural(b,'ход','хода','ходов')}`:BEST[game]==='time'?fmt(b):BEST[game]==='level'?`уровень ${b}`:String(b)}
@@ -541,15 +578,19 @@ function hasSaved(game){const sv=lsGet(saveKey(game),null);return!!(sv&&sv.S&&!s
 // В пасьянсах окно победы встаёт внизу, чтобы был виден крест из карт; в играх с полем — по центру.
 // Показываются игры только того раздела, где мы сейчас
 function openDlg(opts){
-  const st=summary(games(P.cur)),d=$('dlg'),sec=GAMES[HK.game]?.sec;
+  const d=$('dlg'),sec=GAMES[HK.game]?.sec;
   d.hidden=false;d.classList.toggle('win',!!(opts.won||opts.title)&&sec==='cards');
   $('dT').textContent=opts.title||(opts.won?'Победа!':'Новая партия');
   $('dP').textContent=opts.text||'Выберите игру.';
   const re=$('dRe');re.hidden=!opts.restart;re.textContent=opts.restartText||'Сыграть эту раздачу заново';re.onclick=()=>{closeDlg();opts.restart()};
   document.querySelectorAll('#dlg .grp').forEach(g=>{g.hidden=!!sec&&g.dataset.sec!==sec});
+  document.querySelectorAll('#dlg .lv button').forEach(b=>b.classList.toggle('sel',b.dataset.g+':'+b.dataset.s===opts.current));
+  dlgStats();
+}
+function dlgStats(){
+  const st=totals(P.cur);
   document.querySelectorAll('#dlg .lv button').forEach(b=>{
-    const k=b.dataset.g+':'+b.dataset.s,r=st[k];
-    b.classList.toggle('sel',k===opts.current);
+    const r=st[b.dataset.g+':'+b.dataset.s];
     b.querySelector('small').textContent=BEST[b.dataset.g]==='level'?(r.best?`пройдено ${r.best} из ${LVN[b.dataset.g]}`:'ещё не начат'):r.wins?`побед ${r.wins} · рекорд ${bestText(b.dataset.g,r.best)}`:'побед пока нет';
   });
 }
@@ -623,7 +664,7 @@ function drawMe(){
     $('meTab').innerHTML='<tr><th>Игра</th><th>Партий</th><th>Побед</th><th>Рекорд</th><th>Время</th></tr>'+VARIANTS.map(v=>{const r=s[v.k];
       return`<tr><td>${v.short}</td><td>${r.games}</td><td>${r.wins}${r.games?` <small>${Math.round(r.wins/r.games*100)}%</small>`:''}</td><td>${bestText(v.game,r.best)}</td><td>${r.time!=null&&BEST[v.game]!=='level'?fmt(r.time):'—'}</td></tr>`}).join('');
   };
-  table(summary(list),SUPA.url?'Загружаю статистику со всех устройств…':'');
+  table(totals(pid),SUPA.url?'Загружаю статистику со всех устройств…':'');
   const last=list.slice(-10).reverse();
   $('meLast').innerHTML=last.length?last.map(g=>{const v=VARIANTS.find(x=>x.k===vkey(g))||VARIANTS[0];
     const res=v.game==='bukvograd'?`${g.won?'победа':'поражение'}, ${g.score} ${plural(g.score,'очко','очка','очков')}`:!g.won?(v.game==='mines'?'не вышло':'не доиграна'):BEST[v.game]==='time'?'победа':BEST[v.game]==='level'?`уровень ${g.score}, `+(v.game==='runner'?`${g.moves} ${plural(g.moves,'попытка','попытки','попыток')}`:`${g.moves} ${plural(g.moves,'ход','хода','ходов')}`):'победа, '+bestText(v.game,BEST[v.game]==='moves'?g.moves:g.score);
@@ -631,20 +672,10 @@ function drawMe(){
   if(!SUPA.url||!SUPA.key||!pid)return;
   (async()=>{
     try{
-      await sync();
-      const rows=await api(`stats?select=game,suits,games,wins,best_score,best_moves,best_time&player_id=eq.${encodeURIComponent(pid)}`);
+      if(!await loadTotals(pid))throw new Error('offline');
       if($('pnl').hidden||tab!=='me'||P.cur!==pid)return;
-      const wait=summary(lsGet(QKEY,{games:[]}).games.filter(g=>realId(g.player_id)===pid)),n=x=>x==null?null:Number(x);
-      const pick=(a,b,hi)=>a==null?b:b==null?a:hi?Math.max(a,b):Math.min(a,b);
-      const s={};
-      for(const v of VARIANTS){
-        const r=rows.find(x=>x.game+':'+x.suits===v.k)||{},w=wait[v.k],m=BEST[v.game];
-        const time=pick(n(r.best_time),w.time,false);
-        s[v.k]={games:(n(r.games)||0)+w.games,wins:(n(r.wins)||0)+w.wins,time,
-          best:m==='time'?time:m==='moves'?pick(n(r.best_moves),w.best,false):pick(n(r.best_score),w.best,true)}; // score и level
-      }
-      table(s,'Со всех устройств, где играл '+(p?p.name:'этот игрок')+'.');
-    }catch(_){if(!$('pnl').hidden&&tab==='me'&&P.cur===pid)$('meNote').textContent='Нет связи с сервером — показаны партии этого телефона.'}
+      table(totals(pid),'Со всех устройств, где играл '+(p?p.name:'этот игрок')+'.');
+    }catch(_){if(!$('pnl').hidden&&tab==='me'&&P.cur===pid)$('meNote').textContent='Нет связи с сервером — показан последний загруженный счёт и партии этого телефона.'}
   })();
 }
 // Рекорды: в «Сокобане» и Runner — одна строка на игрока (дальше всех пройденный уровень).

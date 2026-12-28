@@ -169,7 +169,7 @@ body.hub{overflow-y:auto;background:radial-gradient(130% 70% at 50% 0%,var(--fel
     <button id="bSet">Настройки</button>
   </section>
 </div>
-<script src="common.js?v=33"></script>
+<script src="common.js?v=34"></script>
 <script src="runner-engine.js?v=2"></script>
 <script src="runner-art.js?v=4"></script>
 <script src="bukvo-engine.js?v=4"></script>
@@ -213,7 +213,7 @@ function skDone(set){return Object.keys((lsGet('sokoban-prog-v1:'+(P.cur||''),{}
 
 function saved(game){const sv=lsGet(saveKey(game),null);return sv&&sv.S&&!sv.S.won&&!sv.S.lost&&!sv.S.over&&(sv.S.moves>0||Array.isArray(sv.S.mv)&&sv.S.mv.some(x=>x>0))?sv.S:null} // в Буквограде ходы считает mv[]
 function line(k){
-  const r=summary(games(P.cur))[k];
+  const r=totals(P.cur)[k];
   if(!r.games)return'Ещё не играли';
   return`Побед <b>${r.wins}</b> из ${r.games}`+(r.best!=null?` · рекорд ${bestText(k.split(':')[0],r.best)}`:'');
 }
@@ -273,11 +273,12 @@ mountUI({
   save(){},
   reload(){draw();nets()},
   newGame(){},
-  adopt:draw
+  adopt:draw,
+  stats:draw
 });
 draw();place();nets();rnArt();
 setInterval(()=>{if(!document.hidden)nets()},30000);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)nets()});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){draw();nets()}});
 const ro=new ResizeObserver(place);ro.observe($('aSp'));
 addEventListener('pageshow',()=>{draw();nets()});
 addEventListener('lookchange',()=>{place();rnArt()});

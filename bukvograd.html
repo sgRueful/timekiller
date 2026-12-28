@@ -157,7 +157,7 @@ nav.bk{grid-template-columns:repeat(4,minmax(0,1fr))}
     <button class="go" data-close style="width:100%">Закрыть</button>
   </div>
 </div>
-<script src="common.js?v=33"></script>
+<script src="common.js?v=34"></script>
 <script src="bukvo-engine.js?v=4"></script>
 <script src="bukvo-net.js?v=4"></script>
 <script src="bukvo-new.js?v=2"></script>
@@ -373,7 +373,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&NET)poll(
 const pct=(a,b)=>b?Math.round(a/b*100)+'%':'—';
 function h2hLine(o){return`<button data-k="${esc(o.key)}"><span>${esc(o.name)}</span><small>${o.games} ${plural(o.games,'партия','партии','партий')} · вы <b>${o.w}</b> : <b>${o.l}</b>${o.d?` · ничьих ${o.d}`:''}</small></button>`}
 function botLines(){
-  const st=summary(games(P.cur));
+  const st=totals(P.cur);
   return[1,2,4].map(n=>{const r=st['bukvograd:'+n];return r.games?`<button data-bot="${n}"><span>Бот-${BK[n].toLowerCase()}</span><small>${r.games} ${plural(r.games,'партия','партии','партий')} · вы <b>${r.wins}</b> : <b>${r.games-r.wins}</b></small></button>`:''}).join('');
 }
 let H2H=[];
@@ -393,7 +393,7 @@ function openVs(o){
   $('vDlg').hidden=false;
 }
 $('pH2h').onclick=e=>{const b=e.target.closest('button');if(!b)return;
-  if(b.dataset.bot){const n=+b.dataset.bot,r=summary(games(P.cur))['bukvograd:'+n];openVs({bot:true,name:'Бот-'+BK[n].toLowerCase(),games:r.games,wins:r.wins});return}
+  if(b.dataset.bot){const n=+b.dataset.bot,r=totals(P.cur)['bukvograd:'+n];openVs({bot:true,name:'Бот-'+BK[n].toLowerCase(),games:r.games,wins:r.wins});return}
   const o=H2H.find(x=>x.key===b.dataset.k);if(o)openVs(o)};
 
 // Экран «Новая партия» (bukvo-new.js). Если начатой партии на экране нет и его закрыли — на главную
