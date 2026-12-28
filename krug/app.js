@@ -1,13 +1,14 @@
-import { api } from './api.js?v=11';
-import { conn, connect, findHome } from './conn.js?v=11';
-import { needsInstall, showInstall } from './install.js?v=11';
-import { startLive } from './live.js?v=11';
-import { createOutbox } from './outbox.js?v=11';
-import { sortByTaken } from './taken.js?v=11';
-import { previewOf } from './preview.js?v=11';
-import { setupPeople } from './people.js?v=11';
-import { startPush, stopPush } from './push.js?v=11';
-import { viewer } from './viewer.js?v=11';
+import { api } from './api.js?v=12';
+import { conn, connect, findHome } from './conn.js?v=12';
+import { needsInstall, showInstall } from './install.js?v=12';
+import { startLive } from './live.js?v=12';
+import { createOutbox } from './outbox.js?v=12';
+import { sortByTaken } from './taken.js?v=12';
+import { previewOf } from './preview.js?v=12';
+import { setupPeople } from './people.js?v=12';
+import { startPush, stopPush } from './push.js?v=12';
+import { viewer } from './viewer.js?v=12';
+import { isVideo, mediaLabel } from './video.js?v=12';
 
 const $ = id => document.getElementById(id);
 const GRID_LIMIT = 15; // больше фото в ленте не показываем, остальные — в просмотре
@@ -142,6 +143,9 @@ async function start(user) {
   $('to-games').hidden = !games;
   if (games) $('to-games').href = games;
   $('gate').hidden = $('install').hidden = true; $('app').hidden = false; $('people-open').hidden = !me.isOwner;
+  $('files').accept = me.videos ? 'image/*,video/*' : 'image/*'; // программа на компьютере может быть старой
+  $('attach').title = me.videos ? 'Добавить фото или видео' : 'Добавить фото';
+  $('attach').firstElementChild.textContent = me.videos ? 'Медиа' : 'Фото';
   showPage(page);
   stopLive = startLive({
     after: page.seq, onEvent: receive,
@@ -260,7 +264,7 @@ function forget(id) { // сообщение удалено: закрыть ег�
   if (editing?.draft.reply?.id === id) editing.draft.reply = null;
   if (reply?.id === id) setReply(null);
   for (const m of messages.values())
-    if (m.reply?.id === id) messages.set(m.id, { ...m, reply: { ...m.reply, deleted: true, text: '', photoId: null, photoCount: 0 } });
+    if (m.reply?.id === id) messages.set(m.id, { ...m, reply: { ...m.reply, deleted: true, text: '', photoId: null, photoCount: 0, videoCount: 0 } });
 }
 function updateQuotes(m) { // подпись изменили: цитаты в ответах и над полем ввода
   for (const r of messages.values())
@@ -302,15 +306,16 @@ function messageNode(m) {
 }
 /** Цитата: в сообщении — кнопка к исходному, над полем ввода — просто текст. */
 function quoteNode(r, onclick) {
-  const text = r.deleted ? 'Сообщение удалено' : r.text || (r.photoCount > 1 ? `${r.photoCount} фото` : 'Фото');
+  const text = r.deleted ? 'Сообщение удалено' : r.text || mediaLabel(r.photoCount, r.videoCount);
   return el(onclick ? 'button' : 'div', { className: 'quote', ...(onclick && { onclick, disabled: r.deleted }) },
     r.photoId && el('img', { src: conn.photo(r.photoId, 'thumb'), alt: '' }),
     el('span', {}, !r.deleted && el('b', { textContent: r.author }), el('i', { textContent: text })));
 }
+const videosIn = m => m.photos.filter(p => p.video).length;
 const expanded = new Set(); // id сообщений, у которых показаны все фото; остальные свёрнуты до GRID_LIMIT
 function expandButton(m) {
   const open = expanded.has(m.id);
-  return el('button', { className: 'expand', ariaExpanded: String(open), textContent: open ? 'Скрыть' : `Показать все ${m.photos.length} фото`, onclick: e => {
+  return el('button', { className: 'expand', ariaExpanded: String(open), textContent: open ? 'Скрыть' : videosIn(m) ? `Показать все: ${mediaLabel(m.photos.length, videosIn(m))}` : `Показать все ${m.photos.length} фото`, onclick: e => {
     if (open) expanded.delete(m.id); else expanded.add(m.id);
     // Развернули — на месте остаются плитки, свернули — сама кнопка: лента под пальцем не прыгает.
     const mark = node => node.querySelector(open ? '.expand' : '.photos').getBoundingClientRect().top;
@@ -327,8 +332,8 @@ function photoGrid(m) {
   const grid = el('div', { className: m.photos.length > 10 ? `photos many ${all ? 'all' : ''}` : 'photos' }, ...shown.map((p, i) => {
     const more = hidden > 0 && i === GRID_LIMIT - 1;
     return el('button', {
-      ariaLabel: more ? `Ещё ${hidden} фото` : `Открыть фото ${i + 1} из ${m.photos.length}`, onclick: () => openViewer(m, i)
-    }, el('img', { src: conn.photo(p.id, 'thumb'), loading: 'lazy', alt: '' }), more && el('b', { textContent: `+${hidden}` }));
+      ariaLabel: more ? `Ещё ${hidden}` : `Открыть ${p.video ? 'видео' : 'фото'} ${i + 1} из ${m.photos.length}`, onclick: () => openViewer(m, i)
+    }, el('img', { src: conn.photo(p.id, 'thumb'), loading: 'lazy', alt: '' }), p.video && !more && el('i', { className: 'play' }), more && el('b', { textContent: `+${hidden}` }));
   }));
   grid.style.setProperty('--ratio', `${m.photos[0].width} / ${m.photos[0].height}`);
   return grid;
@@ -340,7 +345,7 @@ function editButton(m) {
 function deleteButton(m) {
   if (m.authorId !== me.id && !me.isOwner) return null;
   return el('button', { textContent: 'Удалить', onclick: async e => {
-    const what = m.photos.length ? 'сообщение вместе с фото' : 'сообщение';
+    const what = !m.photos.length ? 'сообщение' : videosIn(m) ? 'сообщение вместе с видео' : 'сообщение вместе с фото';
     if (!confirm(`Удалить ${what}? Восстановить не получится.`)) return;
     e.target.disabled = true;
     try { await api('DELETE', '/api/messages/' + m.id); } // исчезнет, когда придёт событие
@@ -374,7 +379,13 @@ const outbox = createOutbox({
   onProgress: renderProgress,
   onSent: receive
 });
-const sendingLabel = item => `Отправляем фото: ${Math.min(item.photoIds.length + 1, item.files.length)} из ${item.files.length}`;
+const mb = bytes => (bytes / 1048576).toLocaleString('ru', { maximumFractionDigits: bytes < 10485760 ? 1 : 0 });
+const filesLabel = files => mediaLabel(files.length, files.filter(isVideo).length);
+function sendingLabel(item) {
+  const now = `${Math.min(item.photoIds.length + 1, item.files.length)} из ${item.files.length}`;
+  if (!item.bytes) return `Отправляем ${item.files.some(isVideo) ? '' : 'фото'}: ${now}`.replace(' :', ':');
+  return `Отправляем видео${item.files.length > 1 ? ' ' + now : ''}: ${mb(item.bytes.sent)} из ${mb(item.bytes.total)} МБ`;
+}
 function renderProgress(item) { // приходит десятки раз в секунду: меняем только полоску и подпись, не весь список
   const node = $('outbox').children[outbox.items.indexOf(item)], bar = node?.querySelector('progress');
   if (!bar) return;
@@ -389,10 +400,12 @@ function outgoingNode(item) {
   }[item.state];
   return el('li', { className: 'msg mine' },
     item.reply && quoteNode(item.reply),
-    total > 0 && el('div', { textContent: `Фото: ${total}` }),
+    total > 0 && el('div', { textContent: item.files.some(isVideo) ? filesLabel(item.files) : `Фото: ${total}` }),
     item.text && el('div', { className: 'text', textContent: item.text }),
     item.state === 'sending' && total > 0 && el('progress', { max: total, value: item.progress }),
     el('div', { className: item.state === 'failed' ? 'error' : 'meta', textContent: label }),
+    item.lane === 'video' && item.state !== 'failed' && el('div', { className: 'meta' },
+      el('button', { textContent: 'Отменить', onclick: () => { if (confirm('Отменить отправку?')) outbox.cancel(item); } })),
     item.state === 'failed' && el('div', { className: 'meta' },
       el('button', { textContent: 'Повторить', onclick: () => outbox.retry(item) }),
       el('button', { textContent: 'Изменить', onclick: () => editFailed(item) }),
@@ -419,12 +432,12 @@ addEventListener('beforeunload', e => { if (outbox.items.length) e.preventDefaul
 let reply = null;
 function setReply(m, photoId = null) {
   if (m && !leaveEdit()) return;
-  reply = m && { id: m.id, author: m.author, text: m.text, chosen: photoId, photoId: photoId ?? m.photos[0]?.id, photoCount: m.photos.length };
+  reply = m && { id: m.id, author: m.author, text: m.text, chosen: photoId, photoId: photoId ?? m.photos[0]?.id, photoCount: m.photos.length, videoCount: videosIn(m) };
   renderReply();
   if (reply) $('text').focus();
 }
 function renderReply() {
-  const quote = editing ? { author: 'Изменение', text: editing.post.text, photoId: editing.post.photos[0]?.id, photoCount: editing.post.photos.length } : reply;
+  const quote = editing ? { author: 'Изменение', text: editing.post.text, photoId: editing.post.photos[0]?.id, photoCount: editing.post.photos.length, videoCount: videosIn(editing.post) } : reply;
   $('reply-bar').hidden = !quote;
   $('reply-quote').replaceChildren(...(quote ? [quoteNode(quote)] : []));
   $('reply-cancel').ariaLabel = editing ? 'Отменить изменение' : 'Не отвечать на это сообщение';
@@ -484,15 +497,15 @@ $('text').addEventListener('keydown', e => { if (e.key === 'Escape' && editing &
 let picked = [];
 function renderPicked() {
   $('picked').hidden = $('picked-bar').hidden = !picked.length;
-  $('picked-count').textContent = `Выбрано фото: ${picked.length} из ${me.maxPhotos}`;
+  $('picked-count').textContent = `Выбрано ${picked.some(isVideo) ? 'файлов' : 'фото'}: ${picked.length} из ${me.maxPhotos}`;
   $('picked').replaceChildren(...picked.map(file => el('li', {},
-    previewOf(file),
+    previewOf(file), isVideo(file) && el('i', { className: 'play' }),
     el('button', { type: 'button', textContent: '×', ariaLabel: `Убрать ${file.name}`, onclick: () => { pick([], picked.filter(f => f !== file)); } }))));
 }
 async function pick(files, base = picked) {
   if (editing) return; // у отправленного сообщения меняется только текст
-  const images = [...files].filter(f => f.type.startsWith('image/'));
-  if (base.length + images.length > me.maxPhotos) alert(`За один раз можно отправить не больше ${me.maxPhotos} фото. Лишние не добавлены.`);
+  const images = [...files].filter(f => f.type.startsWith('image/') || me.videos && isVideo(f));
+  if (base.length + images.length > me.maxPhotos) alert(`За один раз можно отправить не больше ${me.maxPhotos} ${me.videos ? 'фото и видео' : 'фото'}. Лишние не добавлены.`);
   picked = [...base, ...images].slice(0, me.maxPhotos);
   renderPicked();
   const current = picked, sorted = await sortByTaken(current);

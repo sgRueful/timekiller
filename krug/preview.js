@@ -1,6 +1,7 @@
 // Миниатюры выбранных фото. Оригинал раскрывается один раз и сразу уменьшается: сотня полных снимков
 // в <img> занимает гигабайты памяти и рисуется минутами.
 // Миниатюра: ждёт → рисуется → готова | не читается. Готовая живёт, пока жив File, поэтому перерисовка списка бесплатна.
+import { isVideo, posterOf } from './video.js?v=12';
 const SIDE = 160, WORKERS = 3;
 const cache = new WeakMap(); // File → canvas
 const waiting = new Map();   // canvas → File
@@ -39,10 +40,10 @@ function next() {
   return first;
 }
 async function draw(canvas, file) {
-  const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
+  const bitmap = isVideo(file) ? (await posterOf(file)).canvas : await createImageBitmap(file, { imageOrientation: 'from-image' });
   const side = Math.min(bitmap.width, bitmap.height);
   const g = canvas.getContext('2d');
   g.imageSmoothingQuality = 'medium';
   g.drawImage(bitmap, (bitmap.width - side) / 2, (bitmap.height - side) / 2, side, side, 0, 0, SIDE, SIDE);
-  bitmap.close();
+  bitmap.close?.();
 }

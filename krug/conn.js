@@ -16,6 +16,7 @@ export const conn = {
   get base() { return this.mode === 'remote' ? saved.base ?? '' : ''; },
   headers: () => conn.mode === 'remote' && saved.token ? { Authorization: 'Bearer ' + saved.token } : {},
   photo: (id, size) => `${conn.base}/media/${id}/${size}${conn.mode === 'remote' ? '?k=' + saved.mediaKey : ''}`,
+  video: (id, download) => { const u = conn.photo(id, 'video'); return download ? `${u}${u.includes('?') ? '&' : '?'}download=true` : u; },
   hasLogin: () => conn.mode === 'local' || !!saved.token,
   login: device => keep({ token: device.token, mediaKey: device.mediaKey }),
   logout: () => keep({ token: undefined, mediaKey: undefined })

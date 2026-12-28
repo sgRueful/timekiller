@@ -1,5 +1,5 @@
 // Окно владельца: приглашения и участники.
-import { api } from './api.js?v=11';
+import { api } from './api.js?v=12';
 const $ = id => document.getElementById(id);
 
 export function setupPeople(el, linkBase) {

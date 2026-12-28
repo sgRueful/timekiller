@@ -1,7 +1,8 @@
 // Просмотр фото на весь экран. Все касания обрабатываем сами: браузер иначе прокручивает и масштабирует страницу.
 // Жест: idle → tap? (палец стоит) → swipe (листаем) | close (тянем строго вниз, на четверть экрана) | pan (двигаем увеличенное) | pinch (два пальца) → rest → idle.
+// Видео: его кнопками управляет браузер, поэтому касания самого ролика не трогаем; листаем и закрываем по полям вокруг него.
 // rest: после щипка один палец ещё на экране. Он только двигает увеличенное фото, не листает и не закрывает.
-import { conn } from './conn.js?v=11';
+import { conn } from './conn.js?v=12';
 const $ = id => document.getElementById(id);
 const MAX_ZOOM = 5, TAP_ZOOM = 2.5, MOVE = 8, DOUBLE_TAP_MS = 280;
 
@@ -16,25 +17,47 @@ export const viewer = {
   open(opened, at, reply) {
     post = opened; index = at; onReply = reply;
     dialog.classList.remove('bare');
-    build();
     if (!dialog.open) dialog.showModal();
+    build();
+    if (post.photos[index].video) track.children[index].firstChild.play().catch(() => {}); // сами включаем только то, что нажали
   },
   close: () => dialog.close(),
   refresh() { if (post) build(); } // у фото сменился адрес
 };
 
 function build() {
+  stopVideos();
   track.replaceChildren(...post.photos.map((p, i) => {
     const slide = document.createElement('div'), img = document.createElement('img');
     slide.style.left = i * 100 + '%';
+    if (p.video) { slide.append(videoNode(p, i, slide)); return slide; }
     img.alt = `Фото ${i + 1} из ${post.photos.length}`; img.draggable = false;
     slide.append(img);
     return slide;
   }));
   show();
 }
+function videoNode(p, i, slide) {
+  const video = Object.assign(document.createElement('video'), { controls: true, playsInline: true, preload: 'metadata', ariaLabel: `Видео ${i + 1} из ${post.photos.length}` });
+  video.style.setProperty('--ratio', p.width / p.height);
+  const fail = () => {
+    if (!video.getAttribute('src') || slide.querySelector('p')) return;
+    const note = document.createElement('p'), link = document.createElement('a');
+    note.textContent = 'Видео не открылось: нет связи или это устройство не знает такой формат. ';
+    Object.assign(link, { href: conn.video(p.id, true), target: '_blank', rel: 'noopener', textContent: 'Скачать' });
+    note.append(link); slide.append(note);
+  };
+  video.onerror = fail;
+  video.onloadedmetadata = () => { if (!video.videoWidth) fail(); }; // звук есть, а картинку браузер не понимает
+  return video;
+}
+function stopVideos() { // без этого убранное видео продолжает скачиваться
+  for (const video of track.querySelectorAll('video')) { video.pause(); video.removeAttribute('src'); video.load(); }
+}
 function show() {
   resetZoom();
+  track.querySelectorAll('video').forEach(v => v.pause());
+  if (post.photos[index].video) dialog.classList.remove('bare');
   for (const i of [index, index + 1, index - 1]) load(i); // соседние — заранее, чтобы листалось без ожидания
   $('counter').hidden = post.photos.length < 2;
   $('counter').textContent = `${index + 1} из ${post.photos.length}`;
@@ -45,6 +68,11 @@ function show() {
 function load(i) {
   const slide = track.children[i], img = slide?.firstChild;
   if (!img || img.getAttribute('src')) return;
+  if (post.photos[i].video) {
+    img.poster = conn.photo(post.photos[i].id, 'thumb');
+    if (i === index) img.src = conn.video(post.photos[i].id); // соседнее видео заранее не качаем
+    return;
+  }
   slide.style.backgroundImage = `url("${conn.photo(post.photos[i].id, 'thumb')}")`; // пока грузится полное
   img.onload = () => { slide.style.backgroundImage = ''; };
   img.src = conn.photo(post.photos[i].id, 'full');
@@ -85,7 +113,8 @@ function zoomAt(start, s, from, to, animate) {
 
 function begin(afterPinch = false) {
   const [a, b] = [...fingers.values()];
-  if (b) gesture = { mode: 'pinch', from: middle(a, b), distance: distance(a, b), zoom: { ...zoom } };
+  if (b && post.photos[index].video) gesture = { mode: 'rest', x: a.x, y: a.y, time: performance.now(), zoom: { ...zoom } };
+  else if (b) gesture = { mode: 'pinch', from: middle(a, b), distance: distance(a, b), zoom: { ...zoom } };
   else if (a) gesture = { mode: afterPinch ? 'rest' : 'tap', x: a.x, y: a.y, time: performance.now(), zoom: { ...zoom } };
   else gesture = null;
 }
@@ -93,7 +122,7 @@ const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y) || 1;
 const middle = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
 
 track.addEventListener('pointerdown', e => {
-  if (e.button || fingers.size === 2) return;
+  if (e.button || fingers.size === 2 || e.target.closest('video, a')) return;
   track.setPointerCapture(e.pointerId);
   fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
   if (fingers.size === 2 && gesture?.mode !== 'pan') settle();
@@ -129,6 +158,7 @@ track.addEventListener('pointerup', e => {
 track.addEventListener('pointercancel', e => { if (fingers.delete(e.pointerId)) { begin(gesture.mode === 'pinch' || gesture.mode === 'rest'); settle(); } });
 
 function tap(point) {
+  if (post.photos[index].video) return;
   clearTimeout(tapTimer);
   if (lastTap && performance.now() - lastTap.time < DOUBLE_TAP_MS && distance(lastTap, point) < 40) {
     lastTap = null;
@@ -142,6 +172,6 @@ function tap(point) {
 $('prev').onclick = () => step(-1); $('next').onclick = () => step(1);
 $('viewer-close').onclick = () => dialog.close();
 $('viewer-reply').onclick = () => { const p = post, photo = post.photos[index].id; dialog.close(); onReply(p, photo); };
-dialog.addEventListener('keydown', e => { if (e.key === 'ArrowLeft') step(-1); else if (e.key === 'ArrowRight') step(1); });
-dialog.addEventListener('close', () => { clearTimeout(tapTimer); post = gesture = lastTap = null; fingers.clear(); track.replaceChildren(); });
+dialog.addEventListener('keydown', e => { if (e.target.closest('video')) return; if (e.key === 'ArrowLeft') step(-1); else if (e.key === 'ArrowRight') step(1); });
+dialog.addEventListener('close', () => { clearTimeout(tapTimer); post = gesture = lastTap = null; fingers.clear(); stopVideos(); track.replaceChildren(); });
 addEventListener('resize', () => { if (post) { resetZoom(); place(0, 0, false); } });

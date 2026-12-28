@@ -1,4 +1,4 @@
-import { conn } from './conn.js?v=11';
+import { conn } from './conn.js?v=12';
 
 // Обращения к серверу. Ошибка всегда ApiError: status = 0 — нет связи, иначе код HTTP.
 export class ApiError extends Error {
@@ -33,7 +33,7 @@ export const upload = (path, form, onProgress) => new Promise((resolve, reject) 
   xhr.upload.onprogress = e => e.lengthComputable && onProgress(e.loaded / e.total);
   xhr.onload = () => xhr.status < 300 ? resolve(JSON.parse(xhr.responseText)) : reject(toError(xhr.status, xhr.responseText));
   xhr.onerror = xhr.onabort = () => reject(noConnection());
-  xhr.send(form);
+  xhr.send(form); // форма или часть файла
 });
 
 // randomUUID недоступен по http в домашней сети, поэтому getRandomValues.

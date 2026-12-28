@@ -86,6 +86,9 @@ button.author { display: block; min-height: 32px; margin: -4px -8px 0; padding: 
 .expand[aria-expanded="true"] { position: sticky; bottom: 8px; background: var(--accent); color: var(--on-accent); } /* «Скрыть» под рукой, пока листаешь пост */
 .photos button { position: relative; }
 .photos b { position: absolute; inset: 0; display: grid; place-items: center; background: #0009; color: #fff; font-size: 24px; }
+.play { position: absolute; inset: 0; margin: auto; width: 52px; height: 52px; border-radius: 50%; background: #0009; pointer-events: none; }
+.play::after { content: ''; position: absolute; inset: 0 0 0 5px; margin: auto; width: 0; height: 0; border: solid transparent; border-width: 11px 0 11px 18px; border-left-color: #fff; }
+#picked .play { width: 30px; height: 30px; } #picked .play::after { inset: 0 0 0 3px; border-width: 7px 0 7px 11px; }
 .photos img { width: 100%; height: 100%; object-fit: cover; display: block; }
 progress { width: 100%; accent-color: var(--accent); }
 #to-bottom { grid-area: 3 / 1; position: relative; z-index: 1; place-self: end center; margin-bottom: 12px; background: var(--accent); color: var(--on-accent); }
@@ -110,6 +113,10 @@ dialog::backdrop { background: #000a; }
 #viewer-track { position: absolute; inset: 0; touch-action: none; user-select: none; -webkit-user-select: none; }
 #viewer-track div { position: absolute; top: 0; width: 100%; height: 100%; overflow: hidden; background: center / contain no-repeat; }
 #viewer-track img { width: 100%; height: 100%; object-fit: contain; display: block; }
+/* Поля сверху и снизу: там наши кнопки, у браузера свои — на самом видео. */
+#viewer-track video { position: absolute; inset: 0; margin: auto; width: min(100%, (100dvh - 144px - env(safe-area-inset-top) - env(safe-area-inset-bottom)) * var(--ratio)); height: auto; aspect-ratio: var(--ratio); background: #000; touch-action: auto; }
+#viewer-track p { position: absolute; top: calc(76px + env(safe-area-inset-top)); left: 16px; right: 16px; width: fit-content; margin: 0 auto; padding: 10px 14px; border-radius: 10px; background: #000c; text-align: center; }
+#viewer-track a { color: #9fe0c8; }
 #viewer-track.animate, #viewer-track img.animate { transition: transform .22s ease-out; }
 @media (prefers-reduced-motion: reduce) { #viewer-track.animate, #viewer-track img.animate { transition: none; } }
 #viewer > button, #counter { position: absolute; color: #fff; background: #0009; border-radius: 22px; transition: opacity .15s; }
