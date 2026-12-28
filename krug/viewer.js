@@ -2,7 +2,7 @@
 // Жест: idle → tap? (палец стоит) → swipe (листаем) | close (тянем строго вниз, на четверть экрана) | pan (двигаем увеличенное) | pinch (два пальца) → rest → idle.
 // Видео: его кнопками управляет браузер, поэтому касания самого ролика не трогаем; листаем и закрываем по полям вокруг него.
 // rest: после щипка один палец ещё на экране. Он только двигает увеличенное фото, не листает и не закрывает.
-import { conn } from './conn.js?v=12';
+import { conn } from './conn.js?v=13';
 const $ = id => document.getElementById(id);
 const MAX_ZOOM = 5, TAP_ZOOM = 2.5, MOVE = 8, DOUBLE_TAP_MS = 280;
 
@@ -19,23 +19,36 @@ export const viewer = {
     dialog.classList.remove('bare');
     if (!dialog.open) dialog.showModal();
     build();
-    if (post.photos[index].video) track.children[index].firstChild.play().catch(() => {}); // сами включаем только то, что нажали
+    if (post.photos[index].video && !post.photos[index].processing) track.children[index].firstChild.play().catch(() => {}); // сами включаем только то, что нажали
   },
   close: () => dialog.close(),
+  /** Сообщение обновилось: меняем только те видео, что стали готовы, остальное не трогаем — его могут смотреть. */
+  update(m) {
+    if (post?.id !== m.id) return;
+    const old = post.photos;
+    post = m;
+    m.photos.forEach((p, i) => {
+      if (!p.video || !old[i]?.processing || p.processing) return;
+      track.children[i].replaceWith(slideOf(p, i));
+      if (Math.abs(i - index) < 2) load(i);
+    });
+  },
   refresh() { if (post) build(); } // у фото сменился адрес
 };
 
 function build() {
   stopVideos();
-  track.replaceChildren(...post.photos.map((p, i) => {
-    const slide = document.createElement('div'), img = document.createElement('img');
-    slide.style.left = i * 100 + '%';
-    if (p.video) { slide.append(videoNode(p, i, slide)); return slide; }
-    img.alt = `Фото ${i + 1} из ${post.photos.length}`; img.draggable = false;
-    slide.append(img);
-    return slide;
-  }));
+  track.replaceChildren(...post.photos.map(slideOf));
   show();
+}
+function slideOf(p, i) {
+  const slide = document.createElement('div'), img = document.createElement('img');
+  slide.style.left = i * 100 + '%';
+  if (p.video && !p.processing) { slide.append(videoNode(p, i, slide)); return slide; }
+  img.alt = p.video ? 'Кадр из видео' : `Фото ${i + 1} из ${post.photos.length}`; img.draggable = false;
+  slide.append(img);
+  if (p.video) slide.append(Object.assign(document.createElement('p'), { textContent: 'Видео готовится, скоро его можно будет посмотреть.' }));
+  return slide;
 }
 function videoNode(p, i, slide) {
   const video = Object.assign(document.createElement('video'), { controls: true, playsInline: true, preload: 'metadata', ariaLabel: `Видео ${i + 1} из ${post.photos.length}` });
@@ -44,7 +57,7 @@ function videoNode(p, i, slide) {
     if (!video.getAttribute('src') || slide.querySelector('p')) return;
     const note = document.createElement('p'), link = document.createElement('a');
     note.textContent = 'Видео не открылось: нет связи или это устройство не знает такой формат. ';
-    Object.assign(link, { href: conn.video(p.id, true), target: '_blank', rel: 'noopener', textContent: 'Скачать' });
+    Object.assign(link, { href: conn.video(p, true), target: '_blank', rel: 'noopener', textContent: 'Скачать' });
     note.append(link); slide.append(note);
   };
   video.onerror = fail;
@@ -68,9 +81,10 @@ function show() {
 function load(i) {
   const slide = track.children[i], img = slide?.firstChild;
   if (!img || img.getAttribute('src')) return;
+  if (post.photos[i].processing) { img.src = conn.photo(post.photos[i].id, 'thumb'); return; }
   if (post.photos[i].video) {
     img.poster = conn.photo(post.photos[i].id, 'thumb');
-    if (i === index) img.src = conn.video(post.photos[i].id); // соседнее видео заранее не качаем
+    if (i === index) img.src = conn.video(post.photos[i]); // соседнее видео заранее не качаем
     return;
   }
   slide.style.backgroundImage = `url("${conn.photo(post.photos[i].id, 'thumb')}")`; // пока грузится полное

@@ -1,14 +1,14 @@
-import { api } from './api.js?v=12';
-import { conn, connect, findHome } from './conn.js?v=12';
-import { needsInstall, showInstall } from './install.js?v=12';
-import { startLive } from './live.js?v=12';
-import { createOutbox } from './outbox.js?v=12';
-import { sortByTaken } from './taken.js?v=12';
-import { previewOf } from './preview.js?v=12';
-import { setupPeople } from './people.js?v=12';
-import { startPush, stopPush } from './push.js?v=12';
-import { viewer } from './viewer.js?v=12';
-import { isVideo, mediaLabel } from './video.js?v=12';
+import { api } from './api.js?v=13';
+import { conn, connect, findHome } from './conn.js?v=13';
+import { needsInstall, showInstall } from './install.js?v=13';
+import { startLive } from './live.js?v=13';
+import { createOutbox } from './outbox.js?v=13';
+import { sortByTaken } from './taken.js?v=13';
+import { previewOf } from './preview.js?v=13';
+import { setupPeople } from './people.js?v=13';
+import { startPush, stopPush } from './push.js?v=13';
+import { viewer } from './viewer.js?v=13';
+import { isVideo, mediaLabel } from './video.js?v=13';
 
 const $ = id => document.getElementById(id);
 const GRID_LIMIT = 15; // больше фото в ленте не показываем, остальные — в просмотре
@@ -248,7 +248,7 @@ function receive(m) {
   const known = messages.has(m.id);
   if (!known && (m.deleted || (hasMore && m.id < Math.min(...messages.keys())))) return; // старое, ещё не загружено
   const bottom = atBottom();
-  if (m.deleted) messages.delete(m.id); else messages.set(m.id, m);
+  if (m.deleted) messages.delete(m.id); else { messages.set(m.id, m); viewer.update(m); }
   renderFeed();
   if (known || m.deleted) { if (bottom) toBottom(); return; } // после правки высота могла измениться
   if (bottom || m.authorId === me.id) toBottom(); else $('to-bottom').hidden = false;
@@ -332,8 +332,8 @@ function photoGrid(m) {
   const grid = el('div', { className: m.photos.length > 10 ? `photos many ${all ? 'all' : ''}` : 'photos' }, ...shown.map((p, i) => {
     const more = hidden > 0 && i === GRID_LIMIT - 1;
     return el('button', {
-      ariaLabel: more ? `Ещё ${hidden}` : `Открыть ${p.video ? 'видео' : 'фото'} ${i + 1} из ${m.photos.length}`, onclick: () => openViewer(m, i)
-    }, el('img', { src: conn.photo(p.id, 'thumb'), loading: 'lazy', alt: '' }), p.video && !more && el('i', { className: 'play' }), more && el('b', { textContent: `+${hidden}` }));
+      ariaLabel: more ? `Ещё ${hidden}` : `Открыть ${p.video ? 'видео' : 'фото'} ${i + 1} из ${m.photos.length}${p.processing ? ', готовится' : ''}`, onclick: () => openViewer(m, i)
+    }, el('img', { src: conn.photo(p.id, 'thumb'), loading: 'lazy', alt: '' }), p.video && !more && (p.processing ? el('span', { className: 'wait', textContent: 'Готовится' }) : el('i', { className: 'play' })), more && el('b', { textContent: `+${hidden}` }));
   }));
   grid.style.setProperty('--ratio', `${m.photos[0].width} / ${m.photos[0].height}`);
   return grid;

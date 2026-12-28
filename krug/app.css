@@ -87,6 +87,7 @@ button.author { display: block; min-height: 32px; margin: -4px -8px 0; padding: 
 .photos button { position: relative; }
 .photos b { position: absolute; inset: 0; display: grid; place-items: center; background: #0009; color: #fff; font-size: 24px; }
 .play { position: absolute; inset: 0; margin: auto; width: 52px; height: 52px; border-radius: 50%; background: #0009; pointer-events: none; }
+.wait { position: absolute; inset: auto 6px 6px auto; padding: 2px 8px; border-radius: 8px; background: #000a; color: #fff; font-size: 13px; pointer-events: none; }
 .play::after { content: ''; position: absolute; inset: 0 0 0 5px; margin: auto; width: 0; height: 0; border: solid transparent; border-width: 11px 0 11px 18px; border-left-color: #fff; }
 #picked .play { width: 30px; height: 30px; } #picked .play::after { inset: 0 0 0 3px; border-width: 7px 0 7px 11px; }
 .photos img { width: 100%; height: 100%; object-fit: cover; display: block; }

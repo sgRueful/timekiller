@@ -1,7 +1,7 @@
 // Миниатюры выбранных фото. Оригинал раскрывается один раз и сразу уменьшается: сотня полных снимков
 // в <img> занимает гигабайты памяти и рисуется минутами.
 // Миниатюра: ждёт → рисуется → готова | не читается. Готовая живёт, пока жив File, поэтому перерисовка списка бесплатна.
-import { isVideo, posterOf } from './video.js?v=12';
+import { isVideo, posterOf } from './video.js?v=13';
 const SIDE = 160, WORKERS = 3;
 const cache = new WeakMap(); // File → canvas
 const waiting = new Map();   // canvas → File
