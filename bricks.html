@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Кирпичи</title>
+<meta name="description" content="Кирпичи: отбивайте мяч платформой и разбейте все кирпичи. Работает без интернета.">
+<meta name="theme-color" content="#26080f">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="stylesheet" href="common.css?v=32">
+<style>
+#board{touch-action:none;cursor:none}
+body.paused #board{cursor:auto}
+#cv{position:absolute;display:block;touch-action:none}
+#msg{position:absolute;left:50%;transform:translate(-50%,-50%);padding:10px 18px;border-radius:14px;background:rgba(15,3,7,.78);font-size:17px;text-align:center;pointer-events:none;max-width:calc(100% - 24px);width:max-content}
+#msg[hidden]{display:none}
+#msg.top{padding:2px 12px;font-size:14px;white-space:nowrap;background:rgba(15,3,7,.6)}
+.stats .hp{color:var(--acc);letter-spacing:1px}
+.lgrid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin-bottom:14px}
+.lgrid button{min-height:58px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:4px 2px;font-size:18px;font-weight:600}
+.lgrid small{font-size:11px;font-weight:400;color:var(--mute)}
+.lgrid .ok{border-color:color-mix(in srgb,var(--acc) 55%,transparent)}
+.lgrid .ok small{color:var(--acc)}
+.lgrid .cur{border-color:var(--acc);background:var(--accs);box-shadow:0 0 0 1px var(--acc)}
+#sw .acts{display:grid;gap:8px}
+</style>
+</head>
+<body>
+<header>
+  <button id="bHome" class="home" aria-label="К выбору игры"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg></button>
+  <button id="bGear" class="home" aria-label="Настройки"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.4 7.4 0 0 0-1.7-1L15 3.3h-4l-.4 2.6a7.4 7.4 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.6 7.6 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.4 7.4 0 0 0 1.7 1l.3 2.6h4l.4-2.6a7.4 7.4 0 0 0 1.7-1l2.5 1 2-3.5zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)"/></svg></button>
+  <button id="bInfo" class="home" aria-label="Правила"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 2a8 8 0 1 1 0 16 8 8 0 0 1 0-16zm-1.2 4.2a1.2 1.2 0 1 0 2.4 0 1.2 1.2 0 0 0-2.4 0zM11 11v6h2v-6z"/></svg></button>
+  <h1>Кирпичи</h1>
+  <button id="bPl" class="chip" aria-label="Игроки и статистика">Игрок</button>
+  <span id="lvl"></span>
+  <div class="stats"><span>Осталось<b id="left">0</b></span><span class="mv">Попытка<b id="tries">1</b></span><span>Время<b id="time">0:00</b></span><span aria-label="Жизни"><b id="lives" class="hp">♥♥♥</b></span></div>
+</header>
+<main id="board" aria-label="Поле с кирпичами">
+  <canvas id="cv"></canvas>
+  <div id="msg" hidden></div>
+</main>
+<nav>
+  <button id="bLevels">Уровни</button>
+  <button id="bPause">Пауза</button>
+  <button id="bRe">Заново</button>
+  <button id="bNext">Дальше</button>
+</nav>
+<div id="sl" class="ov" hidden>
+  <div class="box wide" role="dialog" aria-modal="true" aria-labelledby="slT">
+    <button id="slX" class="x" aria-label="Закрыть">×</button>
+    <h2 id="slT">Уровни</h2>
+    <div class="seg" id="slSeg"></div>
+    <p id="slNote" class="note"></p>
+    <div id="slGrid" class="lgrid"></div>
+    <button id="slClose">Закрыть</button>
+  </div>
+</div>
+<div id="sw" class="ov" hidden>
+  <div class="box" role="dialog" aria-modal="true" aria-labelledby="swT">
+    <button id="swX" class="x" aria-label="Закрыть">×</button>
+    <h2 id="swT">Уровень пройден!</h2>
+    <p id="swP"></p>
+    <div class="acts"><button id="swNext" class="go">Следующий уровень</button><button id="swRe" hidden>Сыграть ещё раз</button><button id="swLv">Уровни</button><button id="swHub">На главный экран</button></div>
+  </div>
+</div>
+<script src="common.js?v=36"></script>
+<script src="bricks-engine.js?v=1"></script>
+<script src="bricks-levels.js?v=1"></script>
+<script src="bricks-art.js?v=1"></script>
+<script>
+{
+// «Кирпичи»: отбивать мяч платформой и разбить всё, что разбивается.
+// Правила — bricks-engine.js, уровни — bricks-levels.js, рисование — bricks-art.js.
+// Набор уровней хранится в поле suits (1, 2, 4), номер уровня — в score, попытки — в moves.
+const G='bricks',B=BRICKS,SETS=BRLEVELS.SETS;
+const board=$('board'),cv=$('cv'),ctx=cv.getContext('2d');
+let L=null,S=null,g=null,cs=24,left0=0,acc='#f29c86';
+let paused=false,acc0=0,last=0;
+const progKey=()=>'bricks-prog-v1:'+(P.cur||'');
+const prog=()=>{const p=lsGet(progKey(),{});p.done=p.done||{};p.srv=p.srv||{};return p};
+const levelsOf=set=>SETS[set]||[];
+const solved=(set,n)=>!!(prog().done[set]||{})[n];
+const open=(set,n)=>n===1||solved(set,n-1)||solved(set,n)||n<=(prog().srv[set]||0)+1;
+const touch=()=>document.body.classList.contains('touch');
+
+// ---------- уровень ----------
+// S.br и S.lives — что осталось от начатой попытки: после перерыва мяч снова на платформе, разбитое не возвращается
+function load(set,n,keep){
+  const list=levelsOf(set);if(!list.length)return false;
+  n=Math.max(1,Math.min(n,list.length));
+  L={set,n,lv:list[n-1]};
+  if(keep&&keep.set===set&&keep.n===n)S=keep;
+  else S={game:G,set,n,tries:1,time:0,moves:0,won:false};
+  const pr=prog();pr.last=set;pr.lastN=pr.lastN||{};pr.lastN[set]=n;lsSet(progKey(),pr);
+  begin(keep&&S.br?{hp:S.br,lives:S.lives}:null);layout();stats();save();
+  return true;
+}
+function begin(keep){
+  g=new B.Game(L.lv.rows,(Math.random()*1e9)|0,L.lv.speed,keep);
+  S.go=false;setPause(false);clearInput();BRART.clear();$('sw').hidden=true;
+  hint(`${L.n}. ${L.lv.name} — `+how());
+}
+const how=()=>touch()?'ведите пальцем, отпустите — мяч полетит':'нажмите мышью или пробел';
+function restart(){
+  if(!S||S.won)return;
+  if(S.moves){S.tries++;S.moves=S.tries}
+  S.time=0;begin();stats();save();
+}
+
+// ---------- ход времени ----------
+const winOpen=()=>!$('sl').hidden||!$('sw').hidden||['dlg','pnl','set','rules','hello'].some(id=>$(id)&&!$(id).hidden);
+const running=()=>g&&S&&!S.won&&!paused&&!document.hidden&&!winOpen();
+function frame(now){
+  requestAnimationFrame(frame);
+  if(!last)last=now;
+  const dt=Math.min(100,now-last)/1000;last=now;
+  if(running()){
+    acc0+=dt;
+    while(acc0>=B.DT){acc0-=B.DT;g.step()}
+    for(const e of g.events.splice(0))onEvent(e);
+  }else acc0=0;
+  if(g){ctx.clearRect(0,0,cv.width,cv.height);BRART.scene(ctx,B,g,cs,acc,running()?dt:0)}
+}
+const buzz=n=>{if(navigator.vibrate)try{navigator.vibrate(n)}catch(_){}};
+const NAMES={wide:'Платформа шире',balls:'Ещё мячи',slow:'Мяч медленнее',fire:'Мяч пробивает насквозь',glue:'Платформа ловит мяч',life:'Ещё одна жизнь'};
+function onEvent(e){
+  if(e.e==='break'){BRART.burst(e.x,B.TOP+(e.y+.5)*B.BH,e.c);stats()}
+  else if(e.e==='bonus'){hint(NAMES[e.k]+(e.k==='glue'?' — '+(touch()?'отпустите палец, чтобы бросить':'нажмите, чтобы бросить'):''),1500);stats()}
+  else if(e.e==='lost'){buzz(60);if(g.state==='hold')hint((g.lives===1?'Последняя жизнь':`Жизней осталось: ${g.lives}`)+' — '+how());stats();save()}
+  else if(e.e==='over')over();
+  else if(e.e==='win')win();
+}
+let msgT=0;const msgY=[0,0]; // подсказка до запуска — под кирпичами; во время игры — над ними, чтобы не закрывать мяч
+function hint(t,ms){const m=$('msg');m.textContent=t;m.hidden=false;m.classList.toggle('top',!!ms);m.style.top=msgY[ms?1:0]+'px';clearTimeout(msgT);if(ms)msgT=setTimeout(()=>{m.hidden=true},ms)}
+
+// ---------- управление ----------
+// мышь: платформа под указателем; палец: платформа едет вслед за движением, где бы он ни лежал; клавиши — стрелки
+const keys=[];let drag=null;
+function clearInput(){keys.length=0;drag=null;if(g){g.p.dir=0;g.p.target=null}}
+const keyDir=()=>{g.p.dir=keys.length?keys[keys.length-1]:0;if(keys.length)g.p.target=null};
+function fire(){
+  if(!g||!S||S.won||winOpen())return;
+  if(paused){setPause(false);return}
+  if(!g.launch())return;
+  $('msg').hidden=true;
+  if(!S.go){S.go=true;S.moves=S.tries;save()}
+}
+const fieldX=e=>(e.clientX-board.getBoundingClientRect().left-left0)/cs;
+board.addEventListener('pointerdown',e=>{
+  if(e.button)return;e.preventDefault();
+  if(e.pointerType==='touch'){
+    if(!touch())document.body.classList.add('touch');
+    if(drag||!g)return;
+    try{board.setPointerCapture(e.pointerId)}catch(_){}
+    drag={id:e.pointerId,x:e.clientX,p:g.p.x,was:paused};
+    if(paused)setPause(false);
+  }else fire();
+});
+board.addEventListener('pointermove',e=>{
+  if(!g||paused)return;
+  if(e.pointerType==='touch'){if(drag&&drag.id===e.pointerId){const w=g.p.w/2,x=drag.p+(e.clientX-drag.x)/cs*1.25;
+    g.p.target=Math.max(w,Math.min(B.W-w,x));if(x!==g.p.target){drag.p=g.p.target;drag.x=e.clientX}}} // у стены обратный ход — сразу
+  else g.p.target=fieldX(e);
+});
+const drop=(e,go)=>{if(!drag||drag.id!==e.pointerId)return;const was=drag.was;drag=null;if(go&&!was)fire()};
+board.addEventListener('pointerup',e=>drop(e,true));
+board.addEventListener('pointercancel',e=>drop(e,false));
+board.addEventListener('contextmenu',e=>e.preventDefault());
+const KEYS={ArrowLeft:-1,ArrowRight:1,KeyA:-1,KeyD:1};
+addEventListener('keydown',e=>{
+  if(!$('sl').hidden){if(e.key==='Escape')$('sl').hidden=true;return}
+  if(!$('sw').hidden){if(e.key==='Escape')closeSw();return}
+  if(overlayKey(e)||e.ctrlKey||e.metaKey||e.altKey)return;
+  const d=KEYS[e.code];
+  if(d){e.preventDefault();if(!e.repeat){if(paused)setPause(false);keys.push(d);keyDir()}return}
+  if(e.code==='Space'||e.code==='ArrowUp'){e.preventDefault();if(!e.repeat)fire()}
+  else if(e.code==='KeyP'||e.key==='Escape'){if(S&&S.go&&!S.won)setPause(!paused)}
+  else if(e.code==='KeyR')restart();
+});
+addEventListener('keyup',e=>{const d=KEYS[e.code],i=keys.indexOf(d);if(d&&i>=0){keys.splice(i,1);if(g)keyDir()}});
+addEventListener('blur',()=>{if(g)clearInput();if(S&&S.go&&!S.won&&!winOpen())setPause(true)});
+if(matchMedia('(pointer:coarse)').matches)document.body.classList.add('touch');
+
+function setPause(v){
+  if(v&&(!S||S.won||g.state==='over'))return;
+  if(paused===v)return;
+  paused=v;document.body.classList.toggle('paused',v);$('bPause').textContent=v?'Дальше ▶':'Пауза';
+  if(v){clearInput();hint('Пауза — '+(touch()?'коснитесь поля':'нажмите, чтобы продолжить'));save()}
+  else if(g.state==='hold')hint(how());else $('msg').hidden=true;
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&S&&S.go)setPause(true)});
+
+// ---------- конец уровня ----------
+function win(){
+  S.won=true;S.moves=S.tries;delete S.br;
+  const pr=prog(),d=pr.done[S.set]=pr.done[S.set]||{},old=d[S.n],better=!old||S.tries<old.a||S.tries===old.a&&S.time<old.t;
+  if(better)d[S.n]={a:S.tries,t:S.time};
+  lsSet(progKey(),pr);
+  recordGame({id:uid(),player_id:P.cur,game:G,suits:+S.set,won:true,score:S.n,moves:S.tries,seconds:S.time});
+  save();stats();
+  const lastLv=S.n>=levelsOf(S.set).length,me=S;
+  setTimeout(()=>{
+    if(S!==me)return;
+    showSw(lastLv?'Набор пройден!':`Уровень ${S.n} пройден!`,
+      `Время ${fmt(S.time)}, ${S.tries===1?'с первой попытки':`попыток ${S.tries}`}.`+(old&&!better?` Лучший результат — ${fmt(old.t)}, попыток ${old.a}.`:old?' Лучше прежнего!':''),!lastLv,false);
+  },700);
+}
+function over(){
+  $('msg').hidden=true;stats();
+  showSw('Мячи кончились',`Осталось кирпичей: ${g.left} из ${g.total}. Уровень начнётся сначала.`,false,true);
+  S.br=null;S.lives=0;save();
+}
+function showSw(t,p,nextOn,again){$('swT').textContent=t;$('swP').textContent=p;$('swNext').hidden=!nextOn;$('swRe').hidden=!again;$('swRe').className=again?'go':'';$('sw').hidden=false}
+function closeSw(){$('sw').hidden=true;if(g&&g.state==='over')restart()}
+function next(){$('sw').hidden=true;if(L.n<levelsOf(L.set).length&&open(L.set,L.n+1))load(L.set,L.n+1);else openLevels()}
+
+// ---------- отрисовка ----------
+function layout(){
+  if(!g)return;
+  const W=board.clientWidth,H=board.clientHeight,pad=touch()?Math.min(56,H*.08):6;
+  cs=Math.max(12,Math.min((W-8)/B.W,(H-6-pad)/B.H,60));
+  const dpr=devicePixelRatio||1,w=cs*B.W,h=cs*B.H,top=touch()?4+Math.max(0,(H-pad-8-h)*.4):(H-h)/2;
+  left0=(W-w)/2;
+  cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr);cv.style.width=w+'px';cv.style.height=h+'px';
+  cv.style.left=left0+'px';cv.style.top=top+'px';msgY[0]=Math.round(top+h*.68);msgY[1]=Math.round(top+cs*.5);$('msg').style.top=msgY[$('msg').classList.contains('top')?1:0]+'px';
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+}
+function stats(){
+  if(!S)return;
+  $('lvl').textContent=`${BRS[L.set]} · ${L.n}`;
+  $('left').textContent=g.left;$('lives').textContent='♥'.repeat(g.lives)||'—';
+  $('tries').textContent=S.tries;$('time').textContent=fmt(S.time);
+  $('bRe').disabled=S.won;$('bPause').disabled=S.won;
+  $('bNext').disabled=!(L.n<levelsOf(L.set).length&&open(L.set,L.n+1));
+  updChip();
+}
+function readAcc(){acc=getComputedStyle(document.documentElement).getPropertyValue('--acc').trim()||'#f29c86'}
+addEventListener('lookchange',readAcc);
+
+function save(){
+  if(!S)return;
+  if(g&&!S.won&&g.state!=='over'){S.br=S.moves?g.hpString():null;S.lives=g.lives}
+  lsSet(saveKey(G),{S});
+}
+function restore(){
+  const sv=lsGet(saveKey(G),null),s=sv&&sv.S;
+  if(!(s&&s.game===G&&SETS[s.set]&&!s.won&&(s.moves||!solved(s.set,s.n))&&levelsOf(s.set)[s.n-1]))return false;
+  if(s.moves&&!(s.lives>0&&s.br)){s.tries++;s.moves=s.tries;s.time=0;s.br=null} // прошлая попытка кончилась
+  return load(s.set,s.n,s);
+}
+
+// ---------- окно уровней ----------
+let slSet=1;
+function openLevels(set){
+  slSet=set||(L?L.set:1);
+  if(!SETS[slSet])slSet=1;
+  syncLevels(G);
+  $('slSeg').innerHTML=BR_SETS.map(k=>`<button data-k="${k}" class="${k===slSet?'on':''}">${BRS[k]}</button>`).join('');
+  const list=levelsOf(slSet),d=prog().done[slSet]||{},cnt=Object.keys(d).length;
+  $('slNote').textContent=`Пройдено ${cnt} из ${list.length}. Под номером — лучшее время.`;
+  $('slGrid').innerHTML=list.map((lv,k)=>{const n=k+1,r=d[n],cur=L&&L.set===slSet&&L.n===n;
+    return`<button data-n="${n}" title="${esc(lv.name)}" class="${r?'ok':''} ${cur?'cur':''}" ${open(slSet,n)?'':'disabled'}>${n}<small>${r?fmt(r.t)+' ✓':open(slSet,n)?'':'🔒'}</small></button>`}).join('');
+  $('sl').hidden=false;
+}
+function closeSl(){$('sl').hidden=true;if(g&&g.state==='over')restart()}
+$('slSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(b)openLevels(+b.dataset.k)});
+$('slGrid').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;$('sl').hidden=true;load(slSet,+b.dataset.n)});
+$('slX').onclick=$('slClose').onclick=closeSl;
+$('sl').addEventListener('click',e=>{if(e.target.id==='sl')closeSl()});
+$('swX').onclick=$('swRe').onclick=closeSw;
+$('swNext').onclick=next;
+$('swLv').onclick=()=>{$('sw').hidden=true;openLevels()};
+$('swHub').onclick=toHub;
+$('bLevels').onclick=()=>openLevels();
+$('bPause').onclick=()=>{if(S&&S.go)setPause(!paused)};
+$('bRe').onclick=restart;
+$('bNext').onclick=next;
+
+setInterval(()=>{if(running()&&g.state==='play'){S.time++;$('time').textContent=fmt(S.time);if(S.time%10===0)save()}},1000);
+
+function startLast(){const pr=prog(),set=SETS[pr.last]?pr.last:1;load(set,startLevel(pr,set,levelsOf(set).length))||load(1,1)}
+
+webPattern();readAcc();
+mountUI({
+  game:G,
+  variant:()=>G+':'+(L?L.set:1),
+  save,
+  reload(){S=null;if(!restore())startLast();syncLevels(G)},
+  stats(){if(L)stats();if(!$('sl').hidden)openLevels(slSet)},
+  newGame(set){openLevels(set)},
+  adopt(pid){save();stats()}
+});
+// #new-N: открыть набор N на первом непройденном уровне
+const fresh=takeNewHash();
+if(fresh&&SETS[fresh]){if(!restore()||S.set!==fresh)load(fresh,startLevel(prog(),fresh,levelsOf(fresh).length))}
+else if(!restore())startLast();
+syncLevels(G);
+new ResizeObserver(layout).observe(board);
+requestAnimationFrame(frame);
+
+if('serviceWorker' in navigator&&location.protocol!=='file:')addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+}
+</script>
+</body>
+</html>

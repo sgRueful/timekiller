@@ -1,4 +1,4 @@
--- Таблицы для статистики игр («Паук», FreeCell, «Сапёр», «Сокобан», Runner, «Буквоград») и сетевых партий «Буквограда».
+-- Таблицы для статистики игр («Паук», FreeCell, «Сапёр», «Сокобан», Runner, «Кирпичи», «Буквоград») и сетевых партий «Буквограда».
 -- Скрипт можно выполнять повторно: данные он не трогает, только дополняет таблицы.
 -- Вставить целиком в Supabase: SQL Editor → New query → Run.
 -- Игра может только добавлять игроков и партии и читать статистику;
@@ -22,14 +22,14 @@ create table if not exists public.games (
   created_at timestamptz not null default now()
 );
 
--- Какая игра: spider, freecell, mines, sokoban, runner или bukvograd (у старых записей — spider).
+-- Какая игра: spider, freecell, mines, sokoban, runner, bricks или bukvograd (у старых записей — spider).
 -- У «Сапёра» в suits хранится уровень: 1 — новичок, 2 — любитель, 4 — профи.
 -- У «Сокобана» в suits — набор уровней (1, 2, 4), в score — номер пройденного уровня.
--- У Runner так же: в suits — набор уровней (1, 2, 4), в score — номер пройденного уровня, в moves — число попыток.
+-- У Runner так же: в suits — набор уровней (1, 2, 4), в score — номер пройденного уровня, в moves — число попыток. У «Кирпичей» (bricks) — то же самое.
 -- У «Буквограда» в suits — уровень бота (1, 2, 4) или 3 — партия с друзьями по сети, в score — очки игрока.
 alter table public.games add column if not exists game text not null default 'spider';
 alter table public.games drop constraint if exists games_game_check;
-alter table public.games add constraint games_game_check check (game in ('spider', 'freecell', 'mines', 'sokoban', 'runner', 'bukvograd'));
+alter table public.games add constraint games_game_check check (game in ('spider', 'freecell', 'mines', 'sokoban', 'runner', 'bricks', 'bukvograd'));
 alter table public.games drop constraint if exists games_suits_check;
 alter table public.games add constraint games_suits_check check (suits in (1, 2, 3, 4));
 
