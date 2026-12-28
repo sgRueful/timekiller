@@ -45,6 +45,7 @@ header h1 { font-size: 20px; }
   #connection { flex: none; }
   #connection:not(:empty) { order: 1; flex-basis: 100%; }
 }
+@media (max-width: 374px) { header { gap: 4px; padding: 8px; } header button:not(.icon) { padding: 0 3px; font-size: 15px; } header h1 { font-size: 18px; } .icon { width: 38px; } }
 header { grid-row: 1; }
 #top { grid-row: 2; min-width: 0; }
 #authors { display: flex; gap: 6px; padding: 8px 16px; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--line); }
@@ -141,11 +142,30 @@ dialog::backdrop { background: #000a; }
 #reply-cancel { width: 40px; padding: 0; font-size: 22px; }
 .msg.found { animation: found 1.6s; }
 @keyframes found { 0%, 60% { box-shadow: 0 0 0 3px var(--accent); } 100% { box-shadow: 0 0 0 3px transparent; } }
-#people { width: min(520px, 100vw); max-height: 90dvh; border-radius: 14px; padding: 16px; }
-#people[open] { display: grid; gap: 14px; }
+#people, #contacts { width: min(520px, 100vw); max-height: 90dvh; border-radius: 14px; padding: 16px; }
+#people[open], #contacts[open] { display: grid; gap: 14px; }
 #people h2 { font-size: 15px; }
-#people li { display: flex; align-items: center; gap: 4px; border-top: 1px solid var(--line); padding: 6px 0; }
-#people li span { flex: 1; overflow-wrap: anywhere; }
+#people li, #contacts li { display: flex; align-items: center; gap: 4px; border-top: 1px solid var(--line); padding: 6px 0; }
+#people li span, #contacts li span { flex: 1; overflow-wrap: anywhere; }
+/* Звонок */
+#call { width: 100vw; height: 100vh; height: 100dvh; max-width: none; max-height: none; padding: calc(12vh + env(safe-area-inset-top)) 20px calc(40px + env(safe-area-inset-bottom)); background: #14302a; color: #fff; text-align: center; }
+#call[open] { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+#call-letter { display: grid; place-items: center; flex: none; width: 112px; height: 112px; margin-bottom: 12px; border-radius: 50%; background: #2d6b5a; font-size: 48px; font-weight: 600; }
+#call[data-phase=incoming] #call-letter { animation: ringing 1.5s infinite; }
+@keyframes ringing { 0% { box-shadow: 0 0 0 0 #6fc7aa99; } 70%, 100% { box-shadow: 0 0 0 28px #6fc7aa00; } }
+@media (prefers-reduced-motion: reduce) { #call-letter { animation: none !important; } }
+#call-name { font-size: 28px; overflow-wrap: anywhere; }
+#call-status { max-width: 340px; color: #cfe3dc; } #call-status:empty, #call-time:empty { display: none; }
+#call-time { font-size: 20px; font-variant-numeric: tabular-nums; }
+#call-actions { display: flex; justify-content: center; gap: 24px; margin-top: auto; }
+#call-actions button { width: 104px; padding: 0; background: none; color: #fff; font-size: 14px; line-height: 1.2; white-space: normal; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+#call-actions i { display: grid; place-items: center; width: 72px; height: 72px; border-radius: 50%; background: #fff2; }
+#call-actions svg { width: 32px; height: 32px; }
+#call-actions :focus-visible { outline-color: #fff; }
+#call-end i { background: #c93a27; } #call-answer i { background: #2c9a61; }
+#call-mute[aria-pressed=true] i { background: #fff; color: #14302a; } #call-mute[aria-pressed=false] .slash { display: none; }
+.call-note { align-self: center; } .call-note button { min-height: 36px; font-size: 14px; color: var(--soft); white-space: normal; }
+.call-note.missed button { color: var(--bad); }
 #people small { color: var(--soft); display: block; }
 .code { font-size: 22px; font-weight: 600; letter-spacing: .06em; font-variant-numeric: tabular-nums; }
 .code::placeholder { font-weight: 400; opacity: .45; }

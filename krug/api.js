@@ -1,4 +1,4 @@
-import { conn } from './conn.js?v=13';
+import { conn } from './conn.js?v=14';
 
 // Обращения к серверу. Ошибка всегда ApiError: status = 0 — нет связи, иначе код HTTP.
 export class ApiError extends Error {
@@ -11,12 +11,13 @@ const toError = (status, body) => {
 };
 const noConnection = () => new ApiError(0, 'offline', 'Нет связи с сервером.');
 
-export async function api(method, path, body) {
+/** last — страница закрывается, запрос должен уйти и без неё. */
+export async function api(method, path, body, last = false) {
   let response, text;
   try {
     response = await fetch(conn.base + path, {
       method, headers: { 'X-Krug': '1', ...conn.headers(), ...(body && { 'Content-Type': 'application/json' }) },
-      body: body && JSON.stringify(body)
+      body: body && JSON.stringify(body), keepalive: last
     });
     text = await response.text();
   } catch { throw noConnection(); }

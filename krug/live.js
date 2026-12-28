@@ -1,10 +1,10 @@
 // Соединение с сервером: connecting → online ⇄ reconnecting; closed — только при потере доступа.
 // Поток читаем через fetch: EventSource не умеет передавать токен входа.
 // Сервер шлёт ping раз в 20 с. Тишина дольше 45 с — обрыв, который браузер не заметил.
-import { conn, locate } from './conn.js?v=13';
+import { conn, locate } from './conn.js?v=14';
 const SILENCE_MS = 45_000;
 
-export function startLive({ after, onEvent, onState, onDenied, onMoved }) {
+export function startLive({ after, onEvent, onCall, onState, onDenied, onMoved }) {
   let seq = after, delay = 1000, state, stopped = false, abort, wake, silence, last = 0;
   const set = next => { if (state !== next) onState(state = next); };
   const alive = () => { last = Date.now(); delay = 1000; clearTimeout(silence); silence = setTimeout(() => abort.abort(), SILENCE_MS); set('online'); };
@@ -24,8 +24,10 @@ export function startLive({ after, onEvent, onState, onDenied, onMoved }) {
       alive();
       for (const block of blocks) {
         if (stopped) return;
-        if (!block.includes('event: message')) continue;
-        const event = JSON.parse(block.split('\n').find(l => l.startsWith('data: ')).slice(6));
+        const lines = block.split('\n'), type = lines.find(l => l.startsWith('event: '))?.slice(7);
+        if (type !== 'message' && type !== 'call') continue;
+        const event = JSON.parse(lines.find(l => l.startsWith('data: ')).slice(6));
+        if (type === 'call') { onCall(event); continue; }
         seq = event.seq;
         onEvent(event.message);
       }

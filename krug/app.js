@@ -1,14 +1,15 @@
-import { api } from './api.js?v=13';
-import { conn, connect, findHome } from './conn.js?v=13';
-import { needsInstall, showInstall } from './install.js?v=13';
-import { startLive } from './live.js?v=13';
-import { createOutbox } from './outbox.js?v=13';
-import { sortByTaken } from './taken.js?v=13';
-import { previewOf } from './preview.js?v=13';
-import { setupPeople } from './people.js?v=13';
-import { startPush, stopPush } from './push.js?v=13';
-import { viewer } from './viewer.js?v=13';
-import { isVideo, mediaLabel } from './video.js?v=13';
+import { api } from './api.js?v=14';
+import { conn, connect, findHome } from './conn.js?v=14';
+import { needsInstall, showInstall } from './install.js?v=14';
+import { startLive } from './live.js?v=14';
+import { createOutbox } from './outbox.js?v=14';
+import { sortByTaken } from './taken.js?v=14';
+import { previewOf } from './preview.js?v=14';
+import { setupPeople } from './people.js?v=14';
+import { startPush, stopPush } from './push.js?v=14';
+import { viewer } from './viewer.js?v=14';
+import { call, canCall, openCall, receiveCall, setupContacts, startCalls, stopCalls } from './call.js?v=14';
+import { isVideo, mediaLabel } from './video.js?v=14';
 
 const $ = id => document.getElementById(id);
 const GRID_LIMIT = 15; // больше фото в ленте не показываем, остальные — в просмотре
@@ -146,18 +147,20 @@ async function start(user) {
   $('files').accept = me.videos ? 'image/*,video/*' : 'image/*'; // программа на компьютере может быть старой
   $('attach').title = me.videos ? 'Добавить фото или видео' : 'Добавить фото';
   $('attach').firstElementChild.textContent = me.videos ? 'Медиа' : 'Фото';
+  startCalls(me, loadCalls); loadCalls();
   showPage(page);
   stopLive = startLive({
-    after: page.seq, onEvent: receive,
+    after: page.seq, onEvent: receive, onCall: receiveCall,
     onState: s => {
       $('connection').textContent = { connecting: 'Подключение…', reconnecting: 'Нет связи, переподключаемся…' }[s] ?? '';
       if (s === 'online') outbox.retryOffline();
     },
-    onDenied: () => { closeDialogs(); stopPush(); conn.logout(); noAccess(); },
+    onDenied: () => { closeDialogs(); stopCalls(); stopPush(); conn.logout(); noAccess(); },
     onMoved: () => { rendered.clear(); renderFeed(); viewer.refresh(); } // у фото сменился адрес
   });
   startPush();
-  const post = new URLSearchParams(location.hash.slice(1)).get('post');
+  const link = new URLSearchParams(location.hash.slice(1)), post = link.get('post');
+  if (link.get('call')) { clearHash(); openCall(link.get('call'), link.get('do')); }
   if (post) { clearHash(); wantedPost = Number(post); }
   if (wantedPost) goTo(wantedPost);
 }
@@ -181,6 +184,7 @@ async function goTo(id) {
   } catch (e) { alert(e.message); }
 }
 navigator.serviceWorker?.addEventListener('message', e => {
+  if (e.data?.call) return openCall(e.data.call, e.data.action);
   if (!e.data?.post) return;
   if (me) goTo(e.data.post); else wantedPost = e.data.post;
 });
@@ -282,16 +286,39 @@ const rendered = new Map(); // id → { source, node }: перерисовыва
 function renderFeed() {
   const nodes = [];
   let last = '';
-  for (const m of [...messages.values()].sort((a, b) => a.id - b.id)) {
-    const d = day(m.createdAt);
-    if (d !== last) nodes.push(el('li', { className: 'day', textContent: last = d }));
+  const newDay = at => { const d = day(at); if (d !== last) nodes.push(el('li', { className: 'day', textContent: last = d })); };
+  const list = [...messages.values()].sort((a, b) => a.id - b.id);
+  const between = calls.filter(c => (filter === null || filter === peerOf(c).id) && (!hasMore || c.createdAt >= list[0]?.createdAt));
+  const callsBefore = at => { while (between[0]?.createdAt < at) { newDay(between[0].createdAt); nodes.push(callNode(between.shift())); } };
+  for (const m of list) {
+    callsBefore(m.createdAt);
+    newDay(m.createdAt);
     if (rendered.get(m.id)?.source !== m) rendered.set(m.id, { source: m, node: messageNode(m) });
     nodes.push(rendered.get(m.id).node);
   }
+  callsBefore(Infinity);
   $('feed').replaceChildren(...nodes);
   renderAuthors();
   $('older').hidden = !hasMore;
-  $('empty').hidden = messages.size > 0 || outbox.items.length > 0;
+  $('empty').hidden = messages.size + calls.length > 0 || outbox.items.length > 0;
+}
+// Прошедшие звонки: их видят только двое, поэтому это не сообщения, а строки между ними.
+let calls = [];
+const peerOf = c => c.caller.id === me.id ? c.callee : c.caller;
+async function loadCalls() {
+  if (!me.calls) return; // программа на компьютере может быть старой
+  try { calls = await api('GET', '/api/calls'); } catch { return; } // появятся после следующего звонка или входа
+  const bottom = atBottom();
+  renderFeed();
+  if (bottom) toBottom();
+}
+function callNode(c) {
+  const out = c.caller.id === me.id, missed = !out && (c.end === 'missed' || c.end === 'cancelled'), s = c.seconds;
+  const what = s !== null ? `звонок, ${s < 60 ? `${s} с` : s < 3600 ? `${Math.round(s / 60)} мин` : `${Math.floor(s / 3600)} ч ${Math.floor(s % 3600 / 60)} мин`}`
+    : missed ? 'пропущенный звонок' : c.end === 'declined' ? out ? 'звонок отклонён' : 'вы отклонили звонок' : c.end === 'cancelled' ? 'вы отменили звонок' : 'не отвечает';
+  const text = `${peerOf(c).name}: ${what}, ${time(c.createdAt)}`;
+  return el('li', { className: `call-note ${missed ? 'missed' : ''}` }, el('button', { textContent: text, title: 'Позвонить', disabled: !canCall(),
+    onclick: () => { if (confirm(`Позвонить: ${peerOf(c).name}?`)) call(peerOf(c)); } }));
 }
 function messageNode(m) {
   const mine = m.authorId === me.id;
@@ -423,7 +450,7 @@ const setText = value => { $('text').value = value; $('text').dispatchEvent(new 
 function renderOutbox() {
   const stick = atBottom();
   $('outbox').replaceChildren(...outbox.items.map(outgoingNode));
-  $('empty').hidden = messages.size > 0 || outbox.items.length > 0;
+  $('empty').hidden = messages.size + calls.length > 0 || outbox.items.length > 0;
   if (stick) toBottom();
 }
 addEventListener('beforeunload', e => { if (outbox.items.length) e.preventDefault(); });
@@ -543,6 +570,7 @@ $('logout').onclick = async () => {
   if (!confirm('Выйти на этом устройстве? Чтобы вернуться, понадобится новая ссылка от владельца.')) return;
   try { await api('POST', '/api/logout'); stopLive?.(); await stopPush(); conn.logout(); location.reload(); } catch (e) { alert(e.message); }
 };
+setupContacts(el);
 setupPeople(el, () => me.linkBase ?? `${location.origin}/krug/#invite=`);
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('../sw.js', { scope: '../' }).catch(() => {});
 boot();

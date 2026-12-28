@@ -2,10 +2,10 @@
 // Сообщения с видео идут своей очередью (lane): большой ролик не задерживает переписку.
 // Фото уходят по одному, их номера копятся в photoIds: повтор продолжает с места обрыва.
 // clientId не меняется при повторах, поэтому сервер не создаст дубль, даже если ответ потерялся.
-import { api, newId, upload } from './api.js?v=13';
-import { sortByTaken } from './taken.js?v=13';
-import { encode } from './encode.js?v=13';
-import { isVideo, posterOf } from './video.js?v=13';
+import { api, newId, upload } from './api.js?v=14';
+import { sortByTaken } from './taken.js?v=14';
+import { encode } from './encode.js?v=14';
+import { isVideo, posterOf } from './video.js?v=14';
 
 const PART = 8 * 1024 * 1024, MAX_FAILS = 6; // видео идёт частями: после обрыва повторяется только последняя
 const pause = ms => new Promise(done => setTimeout(done, ms));
