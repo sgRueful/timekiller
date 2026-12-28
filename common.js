@@ -394,6 +394,44 @@ async function loadTotals(pid){
     }
   }catch(_){return false}
 }
+// Пройденные уровни «Сокобана» и Runner — общие для всех устройств: каждая победа уже лежит в базе (score — номер уровня).
+// Победы с сервера добавляются к местным и никогда их не убирают, поэтому загружать можно сколько угодно раз.
+// Прогресс игрока: {done:{набор:{уровень:результат}}, srv:{набор:самый дальний уровень в базе}, last, lastN}
+const LEVELS_OF={
+  sokoban:{key:'sokoban-prog-v1:',row:g=>({m:g.moves,t:g.seconds}),better:(a,b)=>a.m<b.m},
+  runner:{key:'runner-prog-v1:',row:g=>({a:g.moves,t:g.seconds}),better:(a,b)=>a.a<b.a||a.a===b.a&&a.t<b.t}
+};
+const levelsTry={};
+async function syncLevels(game){
+  const pid=P.cur,me=curP(),o=LEVELS_OF[game],k=game+pid;
+  if(!me||!SUPA.url||!SUPA.key||Date.now()-(levelsTry[k]||0)<TOTALS_MS)return;
+  levelsTry[k]=Date.now();
+  try{
+    // одно имя — один игрок: у него может быть несколько записей
+    const same=(await api('players?select=id,name&limit=2000')).filter(p=>nameKey(p.name)===nameKey(me.name)).map(p=>p.id);
+    const ids=[...new Set([pid,...same])].join(','),rows=[],N=1000;
+    for(let from=0;;from+=N){
+      const part=await api(`games?select=suits,score,moves,seconds&game=eq.${game}&won=is.true&player_id=in.(${ids})&order=created_at.asc,id.asc&limit=${N}&offset=${from}`);
+      rows.push(...part);if(part.length<N)break;
+    }
+    const pr=lsGet(o.key+pid,{}),was=JSON.stringify(pr);pr.done=pr.done||{};pr.srv=pr.srv||{};
+    for(const g of rows){
+      const d=pr.done[g.suits]=pr.done[g.suits]||{},r=o.row(g);
+      if(!d[g.score]||o.better(r,d[g.score]))d[g.score]=r;
+      pr.srv[g.suits]=Math.max(pr.srv[g.suits]||0,g.score);
+    }
+    if(JSON.stringify(pr)===was)return;
+    lsSet(o.key+pid,pr);
+    if(P.cur===pid&&HK&&HK.stats)HK.stats();
+  }catch(_){}
+}
+// С какого уровня открыть набор: где остановились, а если он уже пройден (здесь или на другом устройстве) — первый непройденный
+function startLevel(pr,set,count){
+  const d=(pr.done||{})[set]||{},last=(pr.lastN||{})[set]||1;
+  if(!d[last])return last;
+  for(let n=1;n<=count;n++)if(!d[n])return n;
+  return last;
+}
 // Рекорд строкой: «1104», «87 ходов», «1:23»
 function bestText(game,b){return b==null?'—':BEST[game]==='moves'?`${b} ${plural(b,'ход','хода','ходов')}`:BEST[game]==='time'?fmt(b):BEST[game]==='level'?`уровень ${b}`:String(b)}
 

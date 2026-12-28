@@ -169,7 +169,7 @@ body.hub{overflow-y:auto;background:radial-gradient(130% 70% at 50% 0%,var(--fel
     <button id="bSet">Настройки</button>
   </section>
 </div>
-<script src="common.js?v=34"></script>
+<script src="common.js?v=35"></script>
 <script src="runner-engine.js?v=2"></script>
 <script src="runner-art.js?v=4"></script>
 <script src="bukvo-engine.js?v=4"></script>
@@ -219,6 +219,7 @@ function line(k){
 }
 function draw(){
   updChip();
+  syncLevels('sokoban');syncLevels('runner');
   const sp=saved('spider'),fc=saved('freecell'),mn=saved('mines'),sk=saved('sokoban'),rn=saved('runner'),bk=saved('bukvograd');
   $('cSp').hidden=!sp;$('cFc').hidden=!fc;$('cMn').hidden=!mn;$('cSk').hidden=!sk;$('cRn').hidden=!rn;$('cBk').hidden=!bk;
   if(bk)$('cBk').textContent=`Продолжить · бот-${BK[bk.n].toLowerCase()}${bk.size&&bk.size!==15?`, ${bk.size}×${bk.size}`:''}, ${bk.score[0]} : ${bk.score[1]}`;

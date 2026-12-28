@@ -85,7 +85,7 @@ body.touch #pad{display:flex}
     <div class="acts"><button id="swNext" class="go">Следующий уровень</button><button id="swLv">Уровни</button><button id="swHub">На главный экран</button></div>
   </div>
 </div>
-<script src="common.js?v=34"></script>
+<script src="common.js?v=35"></script>
 <script src="runner-engine.js?v=2"></script>
 <script src="runner-levels.js?v=1"></script>
 <script src="runner-art.js?v=4"></script>
@@ -283,7 +283,7 @@ addEventListener('lookchange',readAcc);
 function save(){if(S)lsSet(saveKey(G),{S})}
 function restore(){
   const sv=lsGet(saveKey(G),null),s=sv&&sv.S;
-  if(s&&s.game===G&&SETS[s.set]&&!s.won&&levelsOf(s.set)[s.n-1])return load(s.set,s.n,s);
+  if(s&&s.game===G&&SETS[s.set]&&!s.won&&(s.time||s.tries>1||!solved(s.set,s.n))&&levelsOf(s.set)[s.n-1])return load(s.set,s.n,s);
   return false;
 }
 
@@ -292,6 +292,7 @@ let slSet=1;
 function openLevels(set){
   slSet=set||(L?L.set:1);
   if(!SETS[slSet])slSet=1;
+  syncLevels(G);
   $('slSeg').innerHTML=[1,2,4].map(k=>`<button data-k="${k}" class="${k===slSet?'on':''}" ${SETS[k]?'':'disabled'}>${RNS[k]}${SETS[k]?'':'<small>скоро</small>'}</button>`).join('');
   const list=levelsOf(slSet),d=prog().done[slSet]||{},cnt=Object.keys(d).length;
   $('slNote').textContent=`Пройдено ${cnt} из ${list.length}. Под номером — лучшее время.`;
@@ -315,32 +316,23 @@ $('bNext').onclick=next;
 
 setInterval(()=>{if(S&&S.go&&!S.won&&!paused&&!document.hidden&&$('sl').hidden&&!dlgOpen()&&g.state==='play'){S.time++;$('time').textContent=fmt(S.time);if(S.time%15===0)save()}},1000);
 
-// Прогресс с других устройств: самый дальний пройденный уровень каждого набора из общей базы
-async function pullProgress(){
-  if(!SUPA.url||!SUPA.key||!P.cur)return;
-  try{
-    const rows=await api(`stats?select=suits,best_score&game=eq.${G}&player_id=eq.${encodeURIComponent(P.cur)}`);
-    const pr=prog();let ch=false;
-    for(const r of rows){const b=Number(r.best_score)||0;if(b>(pr.srv[r.suits]||0)){pr.srv[r.suits]=b;ch=true}}
-    if(ch){lsSet(progKey(),pr);if(L)stats();if(!$('sl').hidden)openLevels(slSet)}
-  }catch(_){}
-}
-function startLast(){const pr=prog(),set=SETS[pr.last]?pr.last:1;load(set,(pr.lastN||{})[set]||1)||load(1,1)}
+function startLast(){const pr=prog(),set=SETS[pr.last]?pr.last:1;load(set,startLevel(pr,set,levelsOf(set).length))||load(1,1)}
 
 webPattern();readAcc();
 mountUI({
   game:G,
   variant:()=>G+':'+(L?L.set:1),
   save,
-  reload(){S=null;paused=false;if(!restore())startLast();pullProgress()},
+  reload(){S=null;paused=false;if(!restore())startLast();syncLevels(G)},
+  stats(){if(L)stats();if(!$('sl').hidden)openLevels(slSet)},
   newGame(set){openLevels(set)},
   adopt(pid){save();stats()}
 });
 // #new-N: открыть набор N на последнем открытом уровне
 const fresh=takeNewHash();
-if(fresh&&SETS[fresh]){const pr=prog(),lastN=(pr.lastN||{})[fresh]||1;if(!restore()||S.set!==fresh)load(fresh,lastN)}
+if(fresh&&SETS[fresh]){const lastN=startLevel(prog(),fresh,levelsOf(fresh).length);if(!restore()||S.set!==fresh)load(fresh,lastN)}
 else if(!restore())startLast();
-pullProgress();
+syncLevels(G);
 new ResizeObserver(layout).observe(board);
 requestAnimationFrame(frame);
 

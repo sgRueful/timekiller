@@ -122,7 +122,7 @@
     <div class="acts"><button id="swNext" class="go">Следующий уровень</button><button id="swLv">Уровни</button><button id="swHub">На главный экран</button></div>
   </div>
 </div>
-<script src="common.js?v=34"></script>
+<script src="common.js?v=35"></script>
 <script src="sokoban-art.js?v=1"></script>
 <script>
 {
@@ -375,7 +375,7 @@ function after(){render();stats();save()}
 function save(){if(S)lsSet(saveKey(G),{S})}
 function restore(){
   const sv=lsGet(saveKey(G),null),s=sv&&sv.S;
-  if(s&&s.game===G&&(s.set==='c'||LEVELS[s.set])&&!s.won&&levelsOf(s.set)[s.n-1])return load(s.set,s.n,s);
+  if(s&&s.game===G&&(s.set==='c'||LEVELS[s.set])&&!s.won&&(s.moves||!solved(s.set,s.n))&&levelsOf(s.set)[s.n-1])return load(s.set,s.n,s);
   return false;
 }
 
@@ -383,6 +383,7 @@ function restore(){
 let slSet=1;
 function openLevels(set){
   slSet=set||(L?L.set:1);
+  syncLevels(G);
   $('slSeg').innerHTML=[1,2,4,'c'].map(k=>`<button data-k="${k}" class="${String(k)===String(slSet)?'on':''}">${k==='c'?'Свой':SKS[k]}</button>`).join('');
   const list=levelsOf(slSet),d=prog().done[slSet]||{},cnt=Object.keys(d).length;
   $('slNote').textContent=slSet==='c'?(list.length?`Уровней: ${list.length}, пройдено ${cnt}.`:'Набор пуст.'):`Пройдено ${cnt} из ${list.length}. Число под номером — лучший результат в ходах.`;
@@ -456,31 +457,23 @@ setInterval(()=>{if(S&&S.moves&&!S.won&&!document.hidden){S.time++;$('time').tex
 setInterval(()=>{if(!S||S.won||document.hidden||!els.me||Date.now()-pose.last<30000)return;
   pose.last=Date.now();pose.wave=true;els.me.classList.add('wave');setTimeout(()=>{pose.wave=false;els.me&&els.me.classList.remove('wave')},1900)},1000);
 
-// Прогресс с других устройств: самый дальний пройденный уровень каждого набора из общей базы
-async function pullProgress(){
-  if(!SUPA.url||!SUPA.key||!P.cur)return;
-  try{
-    const rows=await api(`stats?select=suits,best_score&game=eq.${G}&player_id=eq.${encodeURIComponent(P.cur)}`);
-    const pr=prog();let ch=false;
-    for(const r of rows){const b=Number(r.best_score)||0;if(b>(pr.srv[r.suits]||0)){pr.srv[r.suits]=b;ch=true}}
-    if(ch){lsSet(progKey(),pr);if(L)stats();if(!$('sl').hidden)openLevels(slSet)}
-  }catch(_){}
-}
+function startLast(){const pr=prog(),set=pr.last&&(pr.last==='c'||LEVELS[pr.last])?pr.last:1;load(set,startLevel(pr,set,levelsOf(set).length))||load(1,1)}
 
 webPattern();
 mountUI({
   game:G,
   variant:()=>G+':'+(L&&L.set!=='c'?L.set:1),
   save,
-  reload(){S=null;if(!restore()){const pr=prog(),set=pr.last&&(pr.last==='c'||LEVELS[pr.last])?pr.last:1;load(set,(pr.lastN||{})[set]||1)||load(1,1)}pullProgress()},
+  reload(){S=null;if(!restore())startLast();syncLevels(G)},
+  stats(){if(L)stats();if(!$('sl').hidden)openLevels(slSet)},
   newGame(set){openLevels(set)},
   adopt(pid){save();stats()}
 });
 // #new-N: открыть набор N на последнем открытом уровне
 const fresh=takeNewHash();
-if(fresh&&LEVELS[fresh]){const pr=prog(),lastN=(pr.lastN||{})[fresh]||1;if(!restore()||S.set!==fresh)load(fresh,lastN)}
-else if(!restore()){const pr=prog(),set=pr.last&&(pr.last==='c'||LEVELS[pr.last])?pr.last:1;load(set,(pr.lastN||{})[set]||1)||load(1,1)}
-pullProgress();
+if(fresh&&LEVELS[fresh]){const lastN=startLevel(prog(),fresh,levelsOf(fresh).length);if(!restore()||S.set!==fresh)load(fresh,lastN)}
+else if(!restore())startLast();
+syncLevels(G);
 new ResizeObserver(layout).observe(board);
 
 if('serviceWorker' in navigator&&location.protocol!=='file:')addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
