@@ -14,8 +14,8 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="stylesheet" href="common.css?v=32">
 <style>
-#board{touch-action:none;cursor:none}
-body.paused #board{cursor:auto}
+#board{touch-action:none}
+body.play #board{cursor:none} /* указатель скрыт, только пока мяч летит */
 #cv{position:absolute;display:block;touch-action:none}
 #msg{position:absolute;left:50%;transform:translate(-50%,-50%);padding:10px 18px;border-radius:14px;background:rgba(15,3,7,.78);font-size:17px;text-align:center;pointer-events:none;max-width:calc(100% - 24px);width:max-content}
 #msg[hidden]{display:none}
@@ -124,6 +124,7 @@ function frame(now){
     while(acc0>=B.DT){acc0-=B.DT;g.step()}
     for(const e of g.events.splice(0))onEvent(e);
   }else acc0=0;
+  document.body.classList.toggle('play',!!(running()&&g.state==='play'));
   if(g){ctx.clearRect(0,0,cv.width,cv.height);BRART.scene(ctx,B,g,cs,acc,running()?dt:0)}
 }
 const buzz=n=>{if(navigator.vibrate)try{navigator.vibrate(n)}catch(_){}};
