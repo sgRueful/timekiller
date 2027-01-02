@@ -50,6 +50,15 @@
 | Т♦ | Гусеница | [Alice par John Tenniel 15.png](https://commons.wikimedia.org/wiki/File:Alice_par_John_Tenniel_15.png) |
 | рубашка | Чеширский Кот | [Alice par John Tenniel 31.png](https://commons.wikimedia.org/wiki/File:Alice_par_John_Tenniel_31.png) |
 
+## Колоды «Атласная» и «Английская»
+
+Валеты, дамы и короли — с Wikimedia Commons, лицензия CC0 (общественное достояние). Векторные рисунки: Дмитрий Фомин.
+
+- Атласная, по рисункам Адольфа Шарлеманя: https://commons.wikimedia.org/wiki/Category:SVG_Atlasnye_playing_cards
+- Английская: https://commons.wikimedia.org/wiki/File:English_pattern_playing_cards_deck.svg
+
+Старые знаки в углах убраны, вместо них крупные. Остальные карты рисует код.
+
 ## Картинки разделов
 
 - «Пасьянсы» — Белый Кролик: [White rabbit art color.png](https://commons.wikimedia.org/wiki/File:White_rabbit_art_color.png), раскраска иллюстрации Джона Тенниела, общественное достояние (Wikimedia Commons).

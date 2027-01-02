@@ -69,8 +69,23 @@ function patternSvg(cd){
   const small=PIPS[cd.r].map(p=>pip(p,cd.r===1?'var(--card)':undefined)).join('');
   return`<svg viewBox="0 0 100 100" aria-hidden="true">${cd.r===1?pip([50,50,96,0]):''}${small}${cd.r>10?`<text x="50" y="68" text-anchor="middle" font-size="50" font-weight="700" fill="currentColor">${RK[cd.r]}</text>`:''}</svg>`;
 }
+// Колоды «целиком» (full): буква и масть в двух углах, на В, Д, К — старинный рисунок <колода>/<масть><фигура>.webp.
+// Поле карты 100×140, знаки от 2 до 10 — как на обычных картах: [x, y], нижняя половина перевёрнута.
+const SPOTS=(()=>{
+  const rows={2:[41,99],3:[41,70,99],4:[40,60,80,100]},side=n=>rows[n].flatMap(y=>[[25,y],[75,y]]),mid=(...y)=>y.map(v=>[50,v]);
+  return{1:mid(70),2:mid(41,99),3:mid(41,70,99),4:side(2),5:[...side(2),...mid(70)],6:side(3),7:[...side(3),...mid(55.5)],8:[...side(3),...mid(55.5,84.5)],9:[...side(4),...mid(70)],10:[...side(4),...mid(50,90)]};
+})();
+function fullSvg(cd,deck){
+  const suit=(x,y,z,extra='')=>`<path transform="translate(${x-z/2} ${y-z/2}) scale(${z/100})" d="${SP[cd.s]}"${extra}/>`;
+  const halo=' stroke="#fff" paint-order="stroke" stroke-linejoin="round"',name=deck.rk?.[cd.r]||RK[cd.r];
+  const corner=`<text x="5" y="27" font-size="29" font-weight="700" stroke-width="5"${halo}${cd.r===10?' textLength="29" lengthAdjust="spacingAndGlyphs"':''}>${name}</text>`+suit(cd.r===10?46:cd.r===12?40:37,17,19,' stroke-width="26"'+halo);
+  const spots=(SPOTS[cd.r]||[]).map(([x,y])=>y>70?`<g transform="rotate(180 ${x} ${y})">${suit(x,y,19)}</g>`:suit(x,y,cd.r===1?46:19)).join('');
+  return`<svg viewBox="0 0 100 140" aria-hidden="true" fill="currentColor">${spots}${corner}<g transform="rotate(180 50 70)">${corner}</g></svg>`;
+}
 function faceHtml(cd){
-  const court=cd.r>10;
+  const court=cd.r>10,deck=DECKS.find(d=>d.id===LOOK.deck);
+  if(deck?.full)
+    return`<div class="f w"${court?` style="background-image:url(${deck.id}/${PIC_S[cd.s]}${PIC_R[cd.r]}.webp)"`:''}>${fullSvg(cd,deck)}</div>`;
   if(LOOK.deck==='pattern')
     return`<div class="f u"><span class="tl">${RK[cd.r]}</span><span class="tr">${SU[cd.s]}</span><i class="pat">${patternSvg(cd)}</i></div>`;
   if(LOOK.deck==='alice'&&PIC_R[cd.r])
@@ -123,7 +138,8 @@ const FELTS=[
   {id:'plum',acc:'#cfa6ff',name:'Слива',felt:'#3a1846',felt2:'#58296b',bar:'#1b0a21',box:'#25102d',mute:'#d6c2de'}
 ];
 // show — три карты для образца в настройках: [масть, номинал]
-const DECKS=[{id:'classic',name:'Классическая'},{id:'alice',name:'Алиса'},{id:'pattern',name:'Узоры',show:[[1,10],[0,13],[3,8]]}];
+const DECKS=[{id:'classic',name:'Классическая'},{id:'alice',name:'Алиса'},{id:'pattern',name:'Узоры',show:[[1,10],[0,13],[3,8]]},
+  {id:'atlas',name:'Атласная',full:true,show:[[1,13],[0,11],[1,12]]},{id:'english',name:'Английская',full:true,rk:{1:'A',11:'J',12:'Q',13:'K'},show:[[1,13],[0,11],[1,12]]}];
 let LOOK=Object.assign({back:'web',felt:'wine',deck:'classic',tap:'single',auto:'always'},lsGet(SETKEY,{}));
 // Ход по нажатию на карту: одно нажатие, двойное или выключено
 const TAPS=[{id:'single',name:'Одно нажатие'},{id:'double',name:'Двойное'},{id:'off',name:'Выключено'}];

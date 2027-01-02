@@ -1,7 +1,8 @@
-const CACHE = 'solitaire-v65';
+const CACHE = 'solitaire-v66';
 const FILES = ['./', 'index.html', 'spider.html', 'freecell.html', 'mines.html', 'sokoban.html', 'sokoban-art.js', 'runner.html', 'runner-engine.js', 'runner-levels.js', 'runner-art.js', 'bricks.html', 'bricks-engine.js', 'bricks-levels.js', 'bricks-art.js', 'bukvograd.html', 'bukvo-engine.js', 'bukvo-net.js', 'bukvo-new.js', 'bukvograd-words.txt', 'krug/', 'krug/index.html', 'krug/app.css', 'krug/app.js', 'krug/api.js', 'krug/conn.js', 'krug/live.js', 'krug/install.js', 'krug/push.js', 'krug/viewer.js', 'krug/outbox.js', 'krug/people.js', 'krug/taken.js', 'krug/preview.js', 'krug/video.js', 'krug/call.js', 'krug/ring.js', 'krug/encode.js', 'krug/manifest.webmanifest', 'krug/icon-192.png', 'common.js', 'common.css', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'maskable-512.png', 'apple-touch-icon.png',
   'sections/solitaire.webp', 'sections/solo.webp', 'sections/friends.webp',
-  'alice/back.webp', 'alice/ca.webp', 'alice/cj.webp', 'alice/ck.webp', 'alice/cq.webp', 'alice/da.webp', 'alice/dj.webp', 'alice/dk.webp', 'alice/dq.webp', 'alice/ha.webp', 'alice/hj.webp', 'alice/hk.webp', 'alice/hq.webp', 'alice/sa.webp', 'alice/sj.webp', 'alice/sk.webp', 'alice/sq.webp'];
+  'alice/back.webp', 'alice/ca.webp', 'alice/cj.webp', 'alice/ck.webp', 'alice/cq.webp', 'alice/da.webp', 'alice/dj.webp', 'alice/dk.webp', 'alice/dq.webp', 'alice/ha.webp', 'alice/hj.webp', 'alice/hk.webp', 'alice/hq.webp', 'alice/sa.webp', 'alice/sj.webp', 'alice/sk.webp', 'alice/sq.webp',
+  'atlas/sj.webp', 'atlas/sq.webp', 'atlas/sk.webp', 'atlas/hj.webp', 'atlas/hq.webp', 'atlas/hk.webp', 'atlas/cj.webp', 'atlas/cq.webp', 'atlas/ck.webp', 'atlas/dj.webp', 'atlas/dq.webp', 'atlas/dk.webp', 'english/sj.webp', 'english/sq.webp', 'english/sk.webp', 'english/hj.webp', 'english/hq.webp', 'english/hk.webp', 'english/cj.webp', 'english/cq.webp', 'english/ck.webp', 'english/dj.webp', 'english/dq.webp', 'english/dk.webp'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
 });
