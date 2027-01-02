@@ -109,9 +109,15 @@ td:not(:first-child):not(.l){white-space:nowrap}
 .sep{position:absolute;left:0;top:0;width:2px;border-radius:2px;background:rgba(255,255,255,.3);pointer-events:none}
 /* колода «Алиса»: гравюра — маска, цвет берётся из масти */
 .f.p .pic{position:absolute;left:7%;right:7%;top:calc(var(--cw)*.44);bottom:5%;background:currentColor;-webkit-mask:var(--pic) center/contain no-repeat;mask:var(--pic) center/contain no-repeat}
+/* колода «Узоры»: рисунок из знаков масти, свои синий и красный */
+.f.u{color:#1d3557}.r .f.u{color:#d92f3e}
+.f.u .pat{position:absolute;left:8%;right:8%;top:calc(var(--cw)*.48);height:calc(var(--cw)*.84);font-style:normal}
+.f.u .pat svg{overflow:visible}
 .decks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .decks button{min-height:0;padding:10px 6px 8px;display:flex;flex-direction:column;align-items:center;gap:8px;font-size:14px}
 .decks .on{border-color:var(--acc);background:var(--accs);box-shadow:0 0 0 1px var(--acc)}
+@media(min-width:520px){.decks{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:519px){.decks button:last-child:nth-child(odd){grid-column:1/-1}}
 .dk{position:relative;display:block;width:124px;height:96px;--cw:60px;--ch:84px}
 .dk .cd{transition:none}
 .seg3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}

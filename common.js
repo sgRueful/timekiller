@@ -56,8 +56,23 @@ const SU=SP.map(d=>`<svg viewBox="0 0 100 100" aria-hidden="true"><path fill="cu
 const RK=['','Т','2','3','4','5','6','7','8','9','10','В','Д','К'];
 // Колода «Алиса»: на тузах, валетах, дамах и королях — гравюры Джона Тенниела (1865), окрашенные в цвет масти
 const PIC_S='shcd',PIC_R={1:'a',11:'j',12:'q',13:'k'};
+// Колода «Узоры»: знаки масти кругами в поле 100×100, знак — [x, y, размер, поворот]. От 2 до 10 знаков столько же, сколько очков.
+const ring=(n,r,size,from=0)=>Array.from({length:n},(_,i)=>{const a=from+i*360/n,t=a*Math.PI/180;return[50+r*Math.sin(t),50-r*Math.cos(t),size,a]});
+const MID=size=>[[50,50,size,0]];
+const PIPS={
+  1:ring(4,13,15),2:ring(2,25,46),3:ring(3,27,42),4:ring(4,29,38,45),5:ring(5,32,35),6:ring(6,34,31),
+  7:[...ring(6,35,29),...MID(28)],8:[...ring(4,31,34),...ring(4,46,21,45)],9:[...ring(4,31,34),...ring(4,46,21,45),...MID(22)],10:[...ring(5,35,32),...ring(5,16,14,36)],
+  11:ring(4,50,25,45),12:ring(12,42,15),13:[...ring(4,38,23),...ring(4,53,23,45)]
+};
+function patternSvg(cd){
+  const pip=([x,y,z,a],fill='currentColor')=>`<path fill="${fill}" transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${a}) scale(${z/100}) translate(-50 -50)" d="${SP[cd.s]}"/>`;
+  const small=PIPS[cd.r].map(p=>pip(p,cd.r===1?'var(--card)':undefined)).join('');
+  return`<svg viewBox="0 0 100 100" aria-hidden="true">${cd.r===1?pip([50,50,96,0]):''}${small}${cd.r>10?`<text x="50" y="68" text-anchor="middle" font-size="50" font-weight="700" fill="currentColor">${RK[cd.r]}</text>`:''}</svg>`;
+}
 function faceHtml(cd){
   const court=cd.r>10;
+  if(LOOK.deck==='pattern')
+    return`<div class="f u"><span class="tl">${RK[cd.r]}</span><span class="tr">${SU[cd.s]}</span><i class="pat">${patternSvg(cd)}</i></div>`;
   if(LOOK.deck==='alice'&&PIC_R[cd.r])
     return`<div class="f p"><span class="tl">${RK[cd.r]}</span><span class="tr">${SU[cd.s]}</span><i class="pic" style="--pic:url(alice/${PIC_S[cd.s]}${PIC_R[cd.r]}.webp)"></i></div>`;
   return`<div class="f${court?' c':''}"><span class="tl">${RK[cd.r]}</span><span class="tr">${SU[cd.s]}</span><em>${court?RK[cd.r]:SU[cd.s]}</em></div>`;
@@ -107,7 +122,8 @@ const FELTS=[
   {id:'walnut',acc:'#f0b35c',name:'Орех',felt:'#4a2f1c',felt2:'#6c462a',bar:'#22150c',box:'#2b1b10',mute:'#ddc9b7'},
   {id:'plum',acc:'#cfa6ff',name:'Слива',felt:'#3a1846',felt2:'#58296b',bar:'#1b0a21',box:'#25102d',mute:'#d6c2de'}
 ];
-const DECKS=[{id:'classic',name:'Классическая'},{id:'alice',name:'Алиса'}];
+// show — три карты для образца в настройках: [масть, номинал]
+const DECKS=[{id:'classic',name:'Классическая'},{id:'alice',name:'Алиса'},{id:'pattern',name:'Узоры',show:[[1,10],[0,13],[3,8]]}];
 let LOOK=Object.assign({back:'web',felt:'wine',deck:'classic',tap:'single',auto:'always'},lsGet(SETKEY,{}));
 // Ход по нажатию на карту: одно нажатие, двойное или выключено
 const TAPS=[{id:'single',name:'Одно нажатие'},{id:'double',name:'Двойное'},{id:'off',name:'Выключено'}];
@@ -286,7 +302,7 @@ function markSet(){
   document.querySelectorAll('#setD .dk').forEach(box=>{
     if(box.firstChild)return;
     const keep=LOOK.deck;LOOK.deck=box.dataset.deck;
-    [[1,13],[0,12],[3,1]].forEach(([s,r],i)=>{const el=cardEl({id:-1,s,r});el.classList.add('up');el.style.transform=`translate(${i*30}px,${Math.abs(i-1)*4}px) rotate(${(i-1)*8}deg)`;box.appendChild(el)});
+    (DECKS.find(d=>d.id===box.dataset.deck).show||[[1,13],[0,12],[3,1]]).forEach(([s,r],i)=>{const el=cardEl({id:-1,s,r});el.classList.add('up');el.style.transform=`translate(${i*30}px,${Math.abs(i-1)*4}px) rotate(${(i-1)*8}deg)`;box.appendChild(el)});
     LOOK.deck=keep;
   });
   document.querySelectorAll('#setB button').forEach(b=>b.classList.toggle('on',b.dataset.id===backOf(LOOK.back).id));
